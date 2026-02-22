@@ -188,6 +188,63 @@ async def fetch_ytdlp_title(url: str) -> str | None:
 
     return await loop.run_in_executor(None, _fetch)
 
+
+async def fetch_ytdlp_formats(url: str) -> list[dict]:
+    """
+    Fetch available video formats from yt-dlp.
+    Returns a list of dicts: [{"format_id": str, "resolution": str, "ext": str, "filesize": int}]
+    """
+    if not YTDLP_AVAILABLE:
+        return []
+    loop = asyncio.get_running_loop()
+
+    def _fetch():
+        try:
+            opts = {
+                "quiet": True,
+                "no_warnings": True,
+                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            }
+            if Config.COOKIES_FILE and os.path.exists(Config.COOKIES_FILE):
+                opts["cookiefile"] = Config.COOKIES_FILE
+            if Config.PROXY:
+                opts["proxy"] = Config.PROXY
+
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+                formats = info.get("formats", [])
+                
+                # Filter for useful formats: usually we want mp4/mkv with video+audio 
+                # or best video and best audio to merge.
+                # However, to keep the UI simple, we'll extract unique heights.
+                available = {}
+                for f in formats:
+                    height = f.get("height")
+                    if height and f.get("vcodec") != "none":
+                        res = f"{height}p"
+                        # Keep the best format for this resolution
+                        if res not in available or (f.get("tbr") or 0) > (available[res].get("tbr") or 0):
+                            available[res] = f
+                
+                results = []
+                # Sort by height descending
+                sorted_res = sorted(available.keys(), key=lambda x: int(x[:-1]), reverse=True)
+                for res in sorted_res:
+                    f = available[res]
+                    # Estimate size if total_bytes is missing
+                    size = f.get("filesize") or f.get("filesize_approx") or 0
+                    results.append({
+                        "format_id": f["format_id"],
+                        "resolution": res,
+                        "ext": f.get("ext", "mp4"),
+                        "filesize": size
+                    })
+                return results
+        except Exception:
+            return []
+
+    return await loop.run_in_executor(None, _fetch)
+
 async def check_ffmpeg() -> bool:
     """Check if ffmpeg is available."""
     try:
@@ -207,10 +264,12 @@ async def download_ytdlp(
     filename: str,
     progress_msg,
     start_time_ref: list,
+    format_id: str = None,
 ) -> tuple[str, str]:
     """
     Download content using yt-dlp with live progress.
     Uses the user-supplied filename as the output stem.
+    If format_id is provided, it attempts to download that specific format.
     Returns (file_path, mime_type).
     """
     start_time_ref[0] = time.time()
@@ -247,7 +306,15 @@ async def download_ytdlp(
 
     # ── Build format string based on ffmpeg availability ─────────────────────
     ffmpeg_available = await check_ffmpeg()
-    if ffmpeg_available:
+
+    if format_id:
+        # If user picked a specific resolution, we try to get that video + best audio
+        # or just that specific format if it's already merged.
+        if ffmpeg_available:
+            fmt = f"{format_id}+bestaudio/best"
+        else:
+            fmt = f"{format_id}/best"
+    elif ffmpeg_available:
         # ffmpeg found → prefer best quality separate streams, merge to mp4
         fmt = (
             "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]"
@@ -575,7 +642,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
     return out_path
 
 
-async def download_url(url: str, filename: str, progress_msg, start_time_ref: list):
+async def download_url(url: str, filename: str, progress_msg, start_time_ref: list, format_id: str = None):
     """
     Stream-download a URL to disk, editing progress_msg periodically.
     Returns (path, mime_type) on success or raises.
@@ -614,7 +681,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
         except Exception:
             pass
         try:
-            return await download_ytdlp(url, filename, progress_msg, start_time_ref)
+            return await download_ytdlp(url, filename, progress_msg, start_time_ref, format_id=format_id)
         except Exception as ytdlp_err:
             # If yt-dlp fails and cobalt supports this URL, try cobalt as fallback
             if is_cobalt_url(url):

@@ -10,15 +10,18 @@ from plugins.helper.database import add_user, get_user, update_user, is_banned
 from plugins.helper.upload import (
     download_url, upload_file, humanbytes,
     smart_output_name, is_ytdlp_url, fetch_ytdlp_title,
+    fetch_ytdlp_formats,
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
 # State dicts
 #   PENDING_RENAMES: waiting for user to provide new filename
 #   PENDING_MODE:    filename resolved, waiting for Media vs Document choice
+#   PENDING_FORMATS: filename resolved, waiting for quality choice (yt-dlp only)
 # ─────────────────────────────────────────────────────────────────────────────
 PENDING_RENAMES: dict[int, dict] = {}   # {user_id: {"url": str, "orig": str}}
-PENDING_MODE: dict[int, dict] = {}      # {user_id: {"url": str, "filename": str}}
+PENDING_MODE: dict[int, dict] = {}      # {user_id: {"url": str, "filename": str, "format_id": str}}
+PENDING_FORMATS: dict[int, dict] = {}   # {user_id: {"url": str, "filename": str}}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -89,6 +92,21 @@ def mode_keyboard(user_id: int) -> InlineKeyboardMarkup:
     ])
 
 
+def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
+    """Build a keyboard for selecting video resolution."""
+    buttons = []
+    # Add resolutions in rows of 2
+    for i in range(0, len(formats), 2):
+        row = []
+        for f in formats[i:i+2]:
+            label = f"{f['resolution']} ({humanbytes(f['filesize'])})" if f['filesize'] else f['resolution']
+            row.append(InlineKeyboardButton(label, callback_data=f"qual:{user_id}:{f['format_id']}"))
+        buttons.append(row)
+    # Add a "Best Quality" button at the end
+    buttons.append([InlineKeyboardButton("✨ Best Quality (Auto)", callback_data=f"qual:{user_id}:best")])
+    return InlineKeyboardMarkup(buttons)
+
+
 async def ask_mode(target_msg: Message, user_id: int, filename: str):
     """Edit or reply with the upload-mode selection prompt."""
     text = (
@@ -112,6 +130,7 @@ async def do_upload(
     url: str,
     filename: str,
     force_document: bool = False,
+    format_id: str = None,
 ):
     status_msg = await reply_to.reply_text(
         f"📥 Starting download…\n`{filename}`", quote=True
@@ -119,7 +138,7 @@ async def do_upload(
     start_time = [time.time()]
     file_path = None
     try:
-        file_path, mime = await download_url(url, filename, status_msg, start_time)
+        file_path, mime = await download_url(url, filename, status_msg, start_time, format_id=format_id)
         file_size = os.path.getsize(file_path)
 
         # ── User settings ──────────────────────────────────────────────────
@@ -148,7 +167,8 @@ async def do_upload(
                     f"🔗 `{url}`\n"
                     f"📁 `{os.path.basename(file_path)}`\n"
                     f"💾 {humanbytes(file_size)} · ⏱ {elapsed:.1f}s\n"
-                    f"📦 Mode: {'Document' if force_document else 'Media'}",
+                    f"📦 Mode: {'Document' if force_document else 'Media'}\n"
+                    f"🎯 Format: {format_id or 'Auto'}",
                 )
             except Exception:
                 pass
@@ -177,8 +197,27 @@ async def resolve_rename(
     url: str,
     filename: str,
 ):
-    """Store pending mode and ask Media vs Document."""
-    PENDING_MODE[user_id] = {"url": url, "filename": filename}
+    """Proceed to quality selection (if yt-dlp) or mode selection."""
+    if is_ytdlp_url(url):
+        try:
+            await prompt_msg.edit_text("🔍 **Analyzing available qualities…**")
+        except Exception:
+            pass
+        
+        formats = await fetch_ytdlp_formats(url)
+        if formats:
+            PENDING_FORMATS[user_id] = {"url": url, "filename": filename}
+            try:
+                await prompt_msg.edit_text(
+                    f"🎬 **Select Resolution:**\n`{filename}`",
+                    reply_markup=quality_keyboard(user_id, formats)
+                )
+                return
+            except Exception:
+                pass
+
+    # Fallback/Direct loop: move straight to mode selection
+    PENDING_MODE[user_id] = {"url": url, "filename": filename, "format_id": None}
     await ask_mode(prompt_msg, user_id, filename)
 
 
@@ -237,6 +276,36 @@ async def cb_help_about(client: Client, callback_query: CallbackQuery):
     await callback_query.answer()
 
 
+@Client.on_callback_query(filters.regex(r"^qual:(\d+):(.+)$"))
+async def cb_quality(client: Client, callback_query: CallbackQuery):
+    user_id = callback_query.from_user.id
+    parts = callback_query.data.split(":")
+    target_id = int(parts[1])
+    format_id = parts[2]  # "best" or specific id
+
+    if user_id != target_id:
+        return await callback_query.answer("Not your upload!", show_alert=True)
+
+    pending = PENDING_FORMATS.pop(user_id, None)
+    if not pending:
+        return await callback_query.answer("Already processed or expired.", show_alert=True)
+
+    await callback_query.answer()
+    chosen_label = format_id if format_id != "best" else "Best"
+    try:
+        await callback_query.message.edit_text(f"✅ Quality: **{chosen_label}**")
+    except Exception:
+        pass
+    
+    # Store choice and move to mode selection
+    PENDING_MODE[user_id] = {
+        "url": pending["url"],
+        "filename": pending["filename"],
+        "format_id": None if format_id == "best" else format_id
+    }
+    await ask_mode(callback_query.message, user_id, pending["filename"])
+
+
 @Client.on_callback_query(filters.regex(r"^skip_rename:(\d+)$"))
 async def skip_rename_cb(client: Client, callback_query: CallbackQuery):
     user_id = callback_query.from_user.id
@@ -289,6 +358,7 @@ async def mode_cb(client: Client, callback_query: CallbackQuery):
         pending["url"],
         pending["filename"],
         force_document=(choice == "doc"),
+        format_id=pending.get("format_id"),
     )
 
 

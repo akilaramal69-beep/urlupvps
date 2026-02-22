@@ -13,3 +13,17 @@
 .instagram.com	TRUE	/	TRUE	1806307944	ps_l	1
 .instagram.com	TRUE	/	TRUE	1806307944	ps_n	1
 .instagram.com	TRUE	/	TRUE	0	rur	"VLL\05447862414043\0541803284172:01fe1f004614d5df5004af7766751df38db61012120b46e121aaf4877af07b5ec9e8e17d"
+# Netscape HTTP Cookie File
+# https://curl.haxx.se/rfc/cookie_spec.html
+# This is a generated file! Do not edit.
+
+.facebook.com	TRUE	/	TRUE	1806307740	datr	VbmaaQXl6KOkb4_jmWUt5UZn
+.facebook.com	TRUE	/	TRUE	1806307837	sb	VbmaaVbopx3tTOARo0NPJvES
+.facebook.com	TRUE	/	TRUE	1772366288	wd	1920x945
+.facebook.com	TRUE	/	TRUE	1806307749	ps_l	1
+.facebook.com	TRUE	/	TRUE	1806307749	ps_n	1
+.facebook.com	TRUE	/	TRUE	1803297489	c_user	61571696042191
+.facebook.com	TRUE	/	TRUE	0	ar_debug	1
+.facebook.com	TRUE	/	TRUE	0	presence	C%7B%22t3%22%3A%5B%5D%2C%22utc3%22%3A1771761488692%2C%22v%22%3A1%7D
+.facebook.com	TRUE	/	TRUE	1779537489	fr	2RpF3xnh19DL2hsRS.AWffjEcmFjjLx7b0Uv3MDv7lg-yXImmJbE0Wbzk8BZW3cX23yIw.Bpmu9Q..AAA.0.0.Bpmu9Q.AWffY8aoRjnW4Cgit87RGwAyO-8
+.facebook.com	TRUE	/	TRUE	1803297489	xs	29%3AjTVR1gRBIVJvoQ%3A2%3A1771747835%3A-1%3A-1%3A%3AAcy5P420J-w5UYqmbF7k5ObFLx4YdAn7o7O9JLCvmw

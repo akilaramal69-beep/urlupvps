@@ -22,10 +22,10 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 | 📊 Live Progress | Download & upload progress bars with speed and ETA |
 | 📢 Broadcast | Send messages to all users (admin) |
 | 🚫 Ban / Unban | User management (admin) |
-| ☁️ Koyeb Optimized | Logs to stdout only, cookie env var support, smart ffmpeg auto-detection |
+| ☁️ Koyeb Optimized | Startup validation, stdout logging, cookie env var, Docker ffmpeg |
 | 🛡️ Proxy Support | Bypass IP-based rate limits on Instagram/Pinterest |
 | 🍪 Cookie Auth | Use `COOKIES_DATA` env var or `cookies.txt` file for authenticated downloads |
-| 🔄 Smart Format Selection | Automatically uses best quality with ffmpeg, or pre-merged fallback without it |
+| 🔄 Smart Format Selection | Best quality + ffmpeg merge when available; pre-merged fallback without it |
 
 ---
 
@@ -91,9 +91,9 @@ Copy `.env.example` to `.env` and fill in:
 
 | Variable | Default | Description |
 |---|---|---|
-| `COOKIES_DATA` | _(none)_ | Paste full `cookies.txt` content here — bot writes it to disk on startup. Best way to enable Instagram/Pinterest on Koyeb |
+| `COOKIES_DATA` | _(none)_ | Paste full `cookies.txt` content here — bot auto-converts `\n` to real newlines on startup |
 | `PROXY` | _(none)_ | Proxy URL: `http://user:pass@host:port` or `socks5://...` |
-| `FFMPEG_PATH` | `ffmpeg` | Path to ffmpeg binary — auto-detected from PATH and common Linux locations |
+| `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary — pre-set in Docker image, auto-detected otherwise |
 
 ---
 
@@ -135,8 +135,9 @@ python bot.py
 
 ### Koyeb Tips
 
-- **Instagram/Pinterest not working?** Add a `COOKIES_DATA` environment variable with your exported browser cookies. The bot writes them to `cookies.txt` on startup — no file upload needed.
-- **Reddit/Facebook videos?** ffmpeg is pre-installed in the Docker image. If yt-dlp can't find it, set `FFMPEG_PATH=/usr/bin/ffmpeg`.
+- **Bot won't start?** Check runtime logs — the bot validates `BOT_TOKEN`, `API_ID`, and `API_HASH` at startup and shows which ones are missing.
+- **Instagram/Pinterest not working?** Add a `COOKIES_DATA` environment variable with your exported browser cookies. Newlines are handled automatically (`\n` → real newlines).
+- **Reddit/Facebook videos have no audio?** ffmpeg is pre-installed in the Docker image with `FFMPEG_PATH` pre-set. No extra config needed.
 - **Bot logs** go to Koyeb's runtime console automatically (stdout only, no file logging).
 
 ---
@@ -163,9 +164,11 @@ telegramlinkuploader/
 
 ## 📝 Notes
 
+- **Startup validation**: The bot checks for required env vars (`BOT_TOKEN`, `API_ID`, `API_HASH`) and exits with a clear error if any are missing.
 - **2 GB limit** via Pyrogram's MTProto API. The standard HTTP Bot API caps at 50 MB.
 - **4 GB uploads** (Telegram Premium) require a `SESSION_STRING` of a premium account.
-- **yt-dlp format selection** is adaptive: uses best quality streams + ffmpeg merge when ffmpeg is available; falls back to pre-merged single-file format if not.
+- **yt-dlp format selection** is adaptive: uses best quality streams + ffmpeg merge when available; falls back to pre-merged single-file format if not.
+- **HLS/DASH streams** (`.m3u8`, `.mpd`, `.ts`) are downloaded and remuxed to `.mp4` via ffmpeg.
 - Files are downloaded to `./DOWNLOADS/` and deleted immediately after upload.
-- **Filename safety**: Filenames are capped at 80 characters and sanitized to avoid issues on all OS filesystems (important for Facebook/Reddit which use video titles as names).
-- Thumbnails are stored as Telegram `file_id` strings in MongoDB — no local files needed, survive redeployments.
+- **Filename safety**: Filenames are capped at 80 characters and sanitized for all filesystems.
+- Thumbnails are stored as Telegram `file_id` strings in MongoDB — no local files needed.

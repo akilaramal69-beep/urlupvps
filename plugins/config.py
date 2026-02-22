@@ -42,3 +42,5 @@ class Config:
     PROCESS_MAX_TIMEOUT: int = 3600
     SESSION_STRING: str = os.environ.get("SESSION_STRING", "")  # optional premium session for 4 GB
     COOKIES_FILE: str = os.environ.get("COOKIES_FILE", "cookies.txt")
+    PROXY: str = os.environ.get("PROXY", "")
+    FFMPEG_PATH: str = os.environ.get("FFMPEG_PATH", "ffmpeg")

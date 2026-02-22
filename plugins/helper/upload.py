@@ -106,18 +106,39 @@ async def fetch_ytdlp_title(url: str) -> str | None:
 
     def _fetch():
         try:
-            opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+            opts = {
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            }
             if Config.COOKIES_FILE and os.path.exists(Config.COOKIES_FILE):
                 opts["cookiefile"] = Config.COOKIES_FILE
+            if Config.PROXY:
+                opts["proxy"] = Config.PROXY
+
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 title = info.get("title") or info.get("id") or "video"
                 title = re.sub(r'[\\/*?"<>|:\n\r\t]', "_", title).strip()
-                return f"{title[:180]}.mp4"
+                return f"{title[:80]}.mp4"
         except Exception:
             return None
 
     return await loop.run_in_executor(None, _fetch)
+
+async def check_ffmpeg() -> bool:
+    """Check if ffmpeg is available in the system PATH or configured path."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            Config.FFMPEG_PATH, "-version",
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL
+        )
+        await proc.wait()
+        return proc.returncode == 0
+    except Exception:
+        return False
 
 
 async def download_ytdlp(
@@ -139,7 +160,8 @@ async def download_ytdlp(
     os.makedirs(out_dir, exist_ok=True)
 
     # Build a safe output stem from the user-chosen filename
-    safe_stem = re.sub(r'[\\/*?"<>|:]', "_", os.path.splitext(filename)[0])[:190]
+    # Shorten to 80 chars to avoid OS length limits (e.g. for long Facebook titles)
+    safe_stem = re.sub(r'[\\/*?"<>|:]', "_", os.path.splitext(filename)[0])[:80]
     outtmpl = os.path.join(out_dir, f"{safe_stem}.%(ext)s")
 
     def _progress_hook(d: dict):
@@ -177,10 +199,23 @@ async def download_ytdlp(
         "overwrites": True,
         "noplaylist": True,          # single video only
         "max_filesize": Config.MAX_FILE_SIZE,
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "ffmpeg_location": Config.FFMPEG_PATH,
     }
 
     if Config.COOKIES_FILE and os.path.exists(Config.COOKIES_FILE):
         ydl_opts["cookiefile"] = Config.COOKIES_FILE
+
+    if Config.PROXY:
+        ydl_opts["proxy"] = Config.PROXY
+
+    # Platform specific tweaks
+    if "reddit.com" in url or "v.redd.it" in url:
+        ydl_opts["referer"] = "https://www.reddit.com/"
+        # Check for ffmpeg for reddit as it often needs merging
+        if not await check_ffmpeg():
+            await progress_msg.edit_text("⚠️ **Error:** `ffmpeg` is required for Reddit videos but not found on host.\nContact owner.")
+            raise RuntimeError("ffmpeg not found for Reddit download")
 
     def _run() -> str:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -348,7 +383,8 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
 
     # Remap streaming extensions to proper container (e.g. .m3u8 → .mp4)
     filename = smart_output_name(filename)
-    safe_name = re.sub(r'[\\/*?:"<>|]', "_", filename)[:200]
+    # Shorten to 80 chars to avoid OS length limits
+    safe_name = re.sub(r'[\\/*?:"<>|]', "_", filename)[:80]
     file_path = os.path.join(download_dir, safe_name)
 
     headers = {

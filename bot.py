@@ -16,6 +16,16 @@ if __name__ == "__main__":
     # Ensure download folder exists
     os.makedirs(Config.DOWNLOAD_LOCATION, exist_ok=True)
 
+    # Handle cookies from environment variable (useful for Koyeb)
+    cookies_data = os.environ.get("COOKIES_DATA")
+    if cookies_data:
+        try:
+            with open(Config.COOKIES_FILE, "w", encoding="utf-8") as f:
+                f.write(cookies_data)
+            print(f"🍪 Cookies written to {Config.COOKIES_FILE} from environment variable.")
+        except Exception as e:
+            print(f"❌ Failed to write cookies from environment variable: {e}")
+
     # Start Flask health server in background thread (required by Koyeb)
     health_thread = threading.Thread(target=run_health_server, daemon=True)
     health_thread.start()

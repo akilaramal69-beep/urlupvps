@@ -22,7 +22,9 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 | 📊 Live Progress | Download & upload progress bars with speed and ETA |
 | 📢 Broadcast | Send messages to all users (admin) |
 | 🚫 Ban / Unban | User management (admin) |
-| ☁️ Koyeb Ready | Docker + Flask health server on port 8080 |
+| ☁️ Koyeb Optimized | Detects health port automatically + manages cookies via env vars |
+| 🛡️ Proxy Support | Bypass IP-based rate limits on Instagram/Pinterest |
+| 🍪 Auth Headers | Use `COOKIES_DATA` or `cookies.txt` for platform logins |
 
 ---
 
@@ -54,7 +56,7 @@ YouTube · Instagram · Twitter / X · TikTok · Facebook · Reddit · Vimeo · 
 /total           – Total registered users 👥
 /ban <id>        – Ban a user ⛔
 /unban <id>      – Unban a user ✅
-/status          – CPU / RAM / disk usage 🚀
+/status          – System stats + FFmpeg detection status 🚀
 ```
 
 ---
@@ -75,6 +77,9 @@ Copy `.env.example` to `.env` and fill in:
 | `UPDATES_CHANNEL` | ⬜ | Updates channel username |
 | `ADMIN` | ⬜ | Space-separated admin user IDs |
 | `SESSION_STRING` | ⬜ | Pyrogram session string (4 GB uploads) |
+| `PROXY` | ⬜ | Proxy URL (`http://user:pass@host:port`) |
+| `COOKIES_DATA` | ⬜ | Pasted cookie data (for Koyeb/Cloud) |
+| `FFMPEG_PATH` | ⬜ | Custom path to ffmpeg binary |
 | `CHUNK_SIZE` | ⬜ | Download chunk size in KB (default: 512) |
 
 ---
@@ -143,4 +148,5 @@ tg-url-uploader/
 - **4 GB uploads** (Telegram Premium) require a `SESSION_STRING` of a premium account.
 - **yt-dlp** downloads prefer H.264 MP4 + M4A audio merged (max 1080p). Falls back to best available.
 - Files are downloaded to `./DOWNLOADS/` and deleted immediately after upload.
+- **Koyeb Storage**: Filenames are capped at 80 characters to ensure compatibility with all filesystems.
 - Thumbnails are stored as Telegram `file_id` strings in MongoDB — no local files needed.

@@ -39,12 +39,18 @@ async def status_handler(client: Client, message: Message):
     ram = psutil.virtual_memory()
     disk = psutil.disk_usage("./")
     count = await total_users_count()
+
+    # Check FFmpeg status
+    from plugins.helper.upload import check_ffmpeg
+    ffmpeg_found = await check_ffmpeg()
+
     text = (
         "🚀 **Bot Status**\n\n"
         f"🖥 **CPU:** {cpu}%\n"
         f"🧠 **RAM:** {humanbytes(ram.used)} / {humanbytes(ram.total)} ({ram.percent}%)\n"
         f"💽 **Disk:** {humanbytes(disk.used)} / {humanbytes(disk.total)} ({disk.percent}%)\n"
         f"👥 **Users:** {count}\n"
+        f"🎥 **FFmpeg:** {'✅ Found' if ffmpeg_found else '❌ Not Found'}"
     )
     await message.reply_text(text, quote=True)
 

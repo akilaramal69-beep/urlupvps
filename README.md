@@ -95,7 +95,7 @@ Copy `.env.example` to `.env` and fill in:
 | `COOKIES_DATA` | _(none)_ | Paste full `cookies.txt` content here — bot auto-converts `\n` to real newlines on startup |
 | `PROXY` | _(none)_ | Proxy URL: `http://user:pass@host:port` or `socks5://...` |
 | `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary — pre-set in Docker image, auto-detected otherwise |
-| `COBALT_API_URL` | `https://api.cobalt.tools` | Cobalt API endpoint for Instagram/Pinterest fallback. [Self-host](https://github.com/imputnet/cobalt) for best reliability |
+| `COBALT_API_URL` | `https://uneven-harli-maduranga11-a44d35d2.koyeb.app/` | Cobalt API endpoint for Instagram/Pinterest fallback. |
 
 ---
 

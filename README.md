@@ -24,8 +24,9 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 | 🚫 Ban / Unban | User management (admin) |
 | ☁️ Koyeb Optimized | Startup validation, stdout logging, cookie env var, Docker ffmpeg |
 | 🛡️ Proxy Support | Bypass IP-based rate limits on Instagram/Pinterest |
-| 🍪 Cookie Auth | Use `COOKIES_DATA` env var or `cookies.txt` file for authenticated downloads |
-| 🔄 Smart Format Selection | Best quality + ffmpeg merge when available; pre-merged fallback without it |
+| 🍪 Cookie Auth | Use `COOKIES_DATA` env var or `cookies.txt` for authenticated downloads |
+| 🔄 Cobalt API Fallback | Auto-retries Instagram/Pinterest/TikTok via [cobalt](https://github.com/imputnet/cobalt) when yt-dlp fails — no cookies needed |
+| 🎯 Smart Format Selection | Best quality + ffmpeg merge when available; pre-merged fallback without it |
 
 ---
 
@@ -94,6 +95,7 @@ Copy `.env.example` to `.env` and fill in:
 | `COOKIES_DATA` | _(none)_ | Paste full `cookies.txt` content here — bot auto-converts `\n` to real newlines on startup |
 | `PROXY` | _(none)_ | Proxy URL: `http://user:pass@host:port` or `socks5://...` |
 | `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary — pre-set in Docker image, auto-detected otherwise |
+| `COBALT_API_URL` | `https://api.cobalt.tools` | Cobalt API endpoint for Instagram/Pinterest fallback. [Self-host](https://github.com/imputnet/cobalt) for best reliability |
 
 ---
 
@@ -136,9 +138,25 @@ python bot.py
 ### Koyeb Tips
 
 - **Bot won't start?** Check runtime logs — the bot validates `BOT_TOKEN`, `API_ID`, and `API_HASH` at startup and shows which ones are missing.
-- **Instagram/Pinterest not working?** Add a `COOKIES_DATA` environment variable with your exported browser cookies. Newlines are handled automatically (`\n` → real newlines).
+- **Instagram/Pinterest still failing?** The bot now **automatically falls back to cobalt API** when yt-dlp fails — no cookies needed. If the public cobalt API is blocked, self-host cobalt and set `COBALT_API_URL`.
 - **Reddit/Facebook videos have no audio?** ffmpeg is pre-installed in the Docker image with `FFMPEG_PATH` pre-set. No extra config needed.
 - **Bot logs** go to Koyeb's runtime console automatically (stdout only, no file logging).
+
+### Download Flow
+
+```
+User sends URL
+    │
+    ├─ yt-dlp supported?  ───  ① Try yt-dlp (with cookies if available)
+    │                             │
+    │                         ❌ fails?
+    │                             │
+    │                         ② Auto-retry via cobalt API (no cookies)
+    │
+    ├─ HLS/DASH stream?   ───  Download via ffmpeg
+    │
+    └─ Direct URL         ───  Download via aiohttp
+```
 
 ---
 
@@ -164,10 +182,11 @@ telegramlinkuploader/
 
 ## 📝 Notes
 
+- **Dual-engine downloads**: yt-dlp is tried first; if it fails for Instagram/Pinterest/TikTok/Twitter, the bot auto-retries via the cobalt API (no cookies required).
 - **Startup validation**: The bot checks for required env vars (`BOT_TOKEN`, `API_ID`, `API_HASH`) and exits with a clear error if any are missing.
 - **2 GB limit** via Pyrogram's MTProto API. The standard HTTP Bot API caps at 50 MB.
 - **4 GB uploads** (Telegram Premium) require a `SESSION_STRING` of a premium account.
-- **yt-dlp format selection** is adaptive: uses best quality streams + ffmpeg merge when available; falls back to pre-merged single-file format if not.
+- **yt-dlp format selection** is adaptive: best quality streams + ffmpeg merge when available; pre-merged fallback without it.
 - **HLS/DASH streams** (`.m3u8`, `.mpd`, `.ts`) are downloaded and remuxed to `.mp4` via ffmpeg.
 - Files are downloaded to `./DOWNLOADS/` and deleted immediately after upload.
 - **Filename safety**: Filenames are capped at 80 characters and sanitized for all filesystems.

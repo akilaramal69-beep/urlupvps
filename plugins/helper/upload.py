@@ -220,18 +220,22 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                 available = {}
                 for f in formats:
                     height = f.get("height")
+                    # We want formats with video. If no height, we can't label it properly for resolution choice.
                     if height and f.get("vcodec") != "none":
                         res = f"{height}p"
-                        # Keep the best format for this resolution
-                        if res not in available or (f.get("tbr") or 0) > (available[res].get("tbr") or 0):
+                        # Keep the format with the highest bitrate/quality for this specific resolution
+                        if res not in available:
                             available[res] = f
+                        else:
+                            curr_f = available[res]
+                            if (f.get("tbr") or 0) > (curr_f.get("tbr") or 0):
+                                available[res] = f
                 
                 results = []
-                # Sort by height descending
+                # Sort by height descending (e.g., 1080p, 720p, ...)
                 sorted_res = sorted(available.keys(), key=lambda x: int(x[:-1]), reverse=True)
                 for res in sorted_res:
                     f = available[res]
-                    # Estimate size if total_bytes is missing
                     size = f.get("filesize") or f.get("filesize_approx") or 0
                     results.append({
                         "format_id": f["format_id"],
@@ -239,8 +243,14 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                         "ext": f.get("ext", "mp4"),
                         "filesize": size
                     })
+                
+                # If we only found 1 distinct resolution, we return empty list so the bot skips selection
+                if len(results) < 2:
+                    return []
+                    
                 return results
-        except Exception:
+        except Exception as e:
+            Config.LOGGER.error(f"Error fetching formats for {url}: {e}")
             return []
 
     return await loop.run_in_executor(None, _fetch)

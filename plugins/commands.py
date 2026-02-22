@@ -204,6 +204,7 @@ async def resolve_rename(
         except Exception:
             pass
         
+        # Only shows quality selector if there are AT LEAST 2 distinct resolutions to choose from
         formats = await fetch_ytdlp_formats(url)
         if formats:
             PENDING_FORMATS[user_id] = {"url": url, "filename": filename}

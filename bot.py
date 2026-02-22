@@ -1,4 +1,5 @@
 import os
+import sys
 import threading
 from plugins.config import Config
 from pyrogram import Client
@@ -13,18 +14,33 @@ if __name__ == "__main__":
     print("🚀  URL Uploader Bot — Starting…")
     print("=" * 60 + "\n")
 
+    # ── Validate required environment variables ──────────────────────────
+    missing = []
+    if not Config.BOT_TOKEN:
+        missing.append("BOT_TOKEN")
+    if not Config.API_ID:
+        missing.append("API_ID")
+    if not Config.API_HASH:
+        missing.append("API_HASH")
+    if missing:
+        print(f"❌ FATAL: Missing required environment variables: {', '.join(missing)}")
+        print("   Set them in .env or in your Koyeb environment settings.")
+        sys.exit(1)
+
     # Ensure download folder exists
     os.makedirs(Config.DOWNLOAD_LOCATION, exist_ok=True)
 
     # Handle cookies from environment variable (useful for Koyeb)
-    cookies_data = os.environ.get("COOKIES_DATA")
+    # Koyeb env vars may store newlines as literal \n — convert them
+    cookies_data = os.environ.get("COOKIES_DATA", "")
     if cookies_data:
+        cookies_data = cookies_data.replace("\\n", "\n")
         try:
             with open(Config.COOKIES_FILE, "w", encoding="utf-8") as f:
                 f.write(cookies_data)
-            print(f"🍪 Cookies written to {Config.COOKIES_FILE} from environment variable.")
+            print(f"🍪 Cookies written to {Config.COOKIES_FILE} from COOKIES_DATA env var.")
         except Exception as e:
-            print(f"❌ Failed to write cookies from environment variable: {e}")
+            print(f"❌ Failed to write cookies file: {e}")
 
     # Start Flask health server in background thread (required by Koyeb)
     health_thread = threading.Thread(target=run_health_server, daemon=True)
@@ -34,7 +50,7 @@ if __name__ == "__main__":
     # Start bot
     plugins = dict(root="plugins")
     bot = Client(
-        Config.SESSION_NAME if hasattr(Config, "SESSION_NAME") else "url_uploader_bot",
+        Config.SESSION_NAME,
         bot_token=Config.BOT_TOKEN,
         api_id=Config.API_ID,
         api_hash=Config.API_HASH,

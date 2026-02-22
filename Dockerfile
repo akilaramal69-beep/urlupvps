@@ -21,6 +21,9 @@ COPY . .
 # Create downloads directory
 RUN mkdir -p DOWNLOADS
 
+# Set ffmpeg path explicitly so yt-dlp always finds it
+ENV FFMPEG_PATH=/usr/bin/ffmpeg
+
 # Koyeb expects a web service to listen on port 8080
 EXPOSE 8080
 

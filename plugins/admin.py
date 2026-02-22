@@ -1,4 +1,5 @@
 import asyncio
+import functools
 from pyrogram import Client, filters
 from pyrogram.types import Message
 from plugins.config import Config
@@ -12,12 +13,12 @@ import os
 
 def admin_only(func):
     """Decorator: only owner or admins can run this."""
+    @functools.wraps(func)
     async def wrapper(client: Client, message: Message):
         user_id = message.from_user.id
         if user_id != Config.OWNER_ID and user_id not in Config.ADMIN:
             return await message.reply_text("🚫 Admin only command.", quote=True)
         return await func(client, message)
-    wrapper.__name__ = func.__name__
     return wrapper
 
 

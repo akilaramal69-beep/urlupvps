@@ -395,9 +395,25 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
         stderr=asyncio.subprocess.PIPE,
     )
 
+    # Read stderr in background so pipe doesn't fill up and block ffmpeg
+    stderr_chunks = []
+
+    async def _read_stderr():
+        while True:
+            line = await proc.stderr.readline()
+            if not line:
+                break
+            stderr_chunks.append(line)
+
+    stderr_task = asyncio.create_task(_read_stderr())
+
     # Poll until ffmpeg finishes, editing progress every PROGRESS_UPDATE_DELAY s
-    while proc.returncode is None:
-        await asyncio.sleep(1)
+    while True:
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=1.0)
+            break  # process finished
+        except asyncio.TimeoutError:
+            pass  # still running, update progress
         now = time.time()
         if now - last_edit >= PROGRESS_UPDATE_DELAY:
             elapsed = now - start_time_ref[0]
@@ -410,9 +426,10 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
                 pass
             last_edit = now
 
-    _, stderr = await proc.communicate()
+    await stderr_task  # ensure stderr is fully read
+
     if proc.returncode != 0:
-        err = stderr.decode(errors="replace")[-600:]
+        err = b"".join(stderr_chunks).decode(errors="replace")[-600:]
         raise RuntimeError(f"ffmpeg stream download failed:\n{err}")
 
     return out_path
@@ -632,8 +649,10 @@ async def upload_file(
         elif is_audio:
             await client.send_audio(chat_id, file_path, **kwargs)
         elif is_image:
-            await client.send_photo(chat_id, file_path,
-                                    caption=caption, parse_mode=None, progress=_progress)
+            img_kwargs = dict(caption=caption, parse_mode=None, progress=_progress)
+            if thumb_local:
+                img_kwargs["thumb"] = thumb_local
+            await client.send_photo(chat_id, file_path, **img_kwargs)
         else:
             await client.send_document(chat_id, file_path, **kwargs)
     finally:

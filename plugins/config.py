@@ -45,3 +45,4 @@ class Config:
     PROXY: str = os.environ.get("PROXY", "")
     FFMPEG_PATH: str = os.environ.get("FFMPEG_PATH", "ffmpeg")
     SESSION_NAME: str = "url_uploader_bot"
+    COBALT_API_URL: str = os.environ.get("COBALT_API_URL", "https://api.cobalt.tools")

@@ -100,12 +100,29 @@ YTDLP_DOMAINS = {
     "twitch.tv", "clips.twitch.tv",
     "soundcloud.com",
     "bilibili.com", "b23.tv",
-    "pinterest.com",
+    "pinterest.com", "pin.it",
     "streamable.com",
     "rumble.com",
     "odysee.com",
     "bitchute.com",
     "mixcloud.com",
+}
+
+# Domains where cobalt API can be used as an alternative/fallback
+COBALT_DOMAINS = {
+    "instagram.com",
+    "pinterest.com", "pin.it",
+    "tiktok.com", "vm.tiktok.com",
+    "twitter.com", "x.com", "t.co",
+    "reddit.com", "v.redd.it", "redd.it",
+    "vimeo.com",
+    "soundcloud.com",
+    "bilibili.com", "b23.tv",
+    "youtube.com", "youtu.be",
+    "dailymotion.com", "dai.ly",
+    "streamable.com",
+    "tumblr.com",
+    "twitch.tv", "clips.twitch.tv",
 }
 
 
@@ -116,6 +133,17 @@ def is_ytdlp_url(url: str) -> bool:
     try:
         host = urllib.parse.urlparse(url).netloc.lower().lstrip("www.")
         return any(host == d or host.endswith("." + d) for d in YTDLP_DOMAINS)
+    except Exception:
+        return False
+
+
+def is_cobalt_url(url: str) -> bool:
+    """Return True if the URL can be handled by cobalt API as a fallback."""
+    if not Config.COBALT_API_URL:
+        return False
+    try:
+        host = urllib.parse.urlparse(url).netloc.lower().lstrip("www.")
+        return any(host == d or host.endswith("." + d) for d in COBALT_DOMAINS)
     except Exception:
         return False
 
@@ -284,6 +312,118 @@ async def download_ytdlp(
     return file_path, mime
 
 
+# ── Cobalt API fallback ──────────────────────────────────────────────────────
+
+async def download_cobalt(
+    url: str,
+    filename: str,
+    progress_msg,
+    start_time_ref: list,
+) -> tuple[str, str]:
+    """
+    Download content using the cobalt API (fallback for Instagram/Pinterest).
+    No cookies required — cobalt handles authentication independently.
+    Returns (file_path, mime_type).
+    """
+    start_time_ref[0] = time.time()
+    out_dir = Config.DOWNLOAD_LOCATION
+    os.makedirs(out_dir, exist_ok=True)
+    safe_stem = re.sub(r'[\\/*?"<>|:]', "_", os.path.splitext(filename)[0])[:80]
+
+    api_url = Config.COBALT_API_URL.rstrip("/")
+    payload = {
+        "url": url,
+        "downloadMode": "auto",
+        "videoQuality": "1080",
+        "filenameStyle": "basic",
+    }
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "TelegramBot/1.0",
+    }
+
+    try:
+        await _safe_edit(progress_msg, "📥 **Trying cobalt API…**\n_(no cookies needed)_")
+
+        async with aiohttp.ClientSession() as session:
+            # Step 1: Ask cobalt for the download URL
+            async with session.post(
+                f"{api_url}/",
+                json=payload,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as resp:
+                if resp.status != 200:
+                    error_text = await resp.text()
+                    raise ValueError(f"Cobalt API returned {resp.status}: {error_text[:200]}")
+                data = await resp.json()
+
+            status = data.get("status")
+
+            if status == "error":
+                error_code = data.get("error", {}).get("code", "unknown")
+                raise ValueError(f"Cobalt error: {error_code}")
+
+            # Get the download URL from the response
+            if status in ("tunnel", "redirect"):
+                download_url_str = data.get("url")
+                cobalt_filename = data.get("filename", f"{safe_stem}.mp4")
+            elif status == "picker":
+                # Multiple items — take the first video/photo
+                picker = data.get("picker", [])
+                if not picker:
+                    raise ValueError("Cobalt returned empty picker")
+                download_url_str = picker[0].get("url")
+                cobalt_filename = f"{safe_stem}.mp4"
+            else:
+                raise ValueError(f"Cobalt returned unexpected status: {status}")
+
+            if not download_url_str:
+                raise ValueError("Cobalt didn't return a download URL")
+
+            # Determine output file extension from cobalt filename
+            _, ext = os.path.splitext(cobalt_filename)
+            if not ext:
+                ext = ".mp4"
+            out_path = os.path.join(out_dir, f"{safe_stem}{ext}")
+
+            # Step 2: Download the actual file
+            await _safe_edit(progress_msg, "📥 **Downloading via cobalt…**")
+
+            async with session.get(
+                download_url_str,
+                timeout=aiohttp.ClientTimeout(total=Config.PROCESS_MAX_TIMEOUT),
+            ) as dl_resp:
+                dl_resp.raise_for_status()
+                total = int(dl_resp.headers.get("Content-Length", 0))
+                downloaded = 0
+                last_edit = time.time()
+
+                async with aiofiles.open(out_path, "wb") as f:
+                    async for chunk in dl_resp.content.iter_chunked(Config.CHUNK_SIZE):
+                        await f.write(chunk)
+                        downloaded += len(chunk)
+                        now = time.time()
+                        if now - last_edit >= PROGRESS_UPDATE_DELAY:
+                            elapsed = now - start_time_ref[0]
+                            speed = downloaded / elapsed if elapsed else 0
+                            bar = progress_bar(downloaded, total) if total else "░" * 12
+                            text = (
+                                "📥 **Downloading via cobalt…**\n\n"
+                                f"{bar}\n"
+                                f"**Done:** {humanbytes(downloaded)}"
+                                + (f" / {humanbytes(total)}" if total else "")
+                                + (f"\n**Speed:** {humanbytes(speed)}/s" if speed else "")
+                            )
+                            await _safe_edit(progress_msg, text)
+                            last_edit = now
+
+        mime = mimetypes.guess_type(out_path)[0] or "video/mp4"
+        return out_path, mime
+
+    except Exception as e:
+        raise ValueError(f"Cobalt download failed: {e}")
 
 
 def humanbytes(size: int) -> str:
@@ -465,7 +605,23 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             )
         except Exception:
             pass
-        return await download_ytdlp(url, filename, progress_msg, start_time_ref)
+        try:
+            return await download_ytdlp(url, filename, progress_msg, start_time_ref)
+        except Exception as ytdlp_err:
+            # If yt-dlp fails and cobalt supports this URL, try cobalt as fallback
+            if is_cobalt_url(url):
+                Config.LOGGER.info(
+                    f"yt-dlp failed for {url}, trying cobalt fallback: {ytdlp_err}"
+                )
+                try:
+                    return await download_cobalt(url, filename, progress_msg, start_time_ref)
+                except Exception as cobalt_err:
+                    # Both failed — raise the original yt-dlp error with cobalt context
+                    raise ValueError(
+                        f"yt-dlp: {ytdlp_err}\n\ncobalt: {cobalt_err}"
+                    ) from ytdlp_err
+            else:
+                raise  # re-raise yt-dlp error for non-cobalt URLs
 
     # ── Probe the URL to detect content type ─────────────────────────────────
     async with aiohttp.ClientSession(headers=headers) as probe_session:

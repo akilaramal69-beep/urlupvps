@@ -22,6 +22,7 @@ from plugins.helper.upload import (
 PENDING_RENAMES: dict[int, dict] = {}   # {user_id: {"url": str, "orig": str}}
 PENDING_MODE: dict[int, dict] = {}      # {user_id: {"url": str, "filename": str, "format_id": str}}
 PENDING_FORMATS: dict[int, dict] = {}   # {user_id: {"url": str, "filename": str}}
+ACTIVE_TASKS: dict[int, asyncio.Task] = {} # {user_id: Task}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -125,6 +126,29 @@ async def ask_mode(target_msg: Message, user_id: int, filename: str):
 
 async def do_upload(
     client: Client,
+    reply_to: Message,
+    user_id: int,
+    url: str,
+    filename: str,
+    force_document: bool = False,
+    format_id: str = None,
+):
+    """Wrapper to run the actual upload logic as a cancellable task."""
+    task = asyncio.create_task(_do_upload_logic(
+        client, reply_to, user_id, url, filename, force_document, format_id
+    ))
+    ACTIVE_TASKS[user_id] = task
+    try:
+        await task
+    except asyncio.CancelledError:
+        # Cleanup is handled in finally block or within _do_upload_logic
+        pass
+    finally:
+        ACTIVE_TASKS.pop(user_id, None)
+
+
+async def _do_upload_logic(
+    client: Client,
     reply_to: Message,         # message to reply status updates into
     user_id: int,              # real user id (NOT from reply_to.from_user)
     url: str,
@@ -138,7 +162,7 @@ async def do_upload(
     start_time = [time.time()]
     file_path = None
     try:
-        file_path, mime = await download_url(url, filename, status_msg, start_time, format_id=format_id)
+        file_path, mime = await download_url(url, filename, status_msg, start_time, user_id, format_id=format_id)
         file_size = os.path.getsize(file_path)
 
         # ── User settings ──────────────────────────────────────────────────
@@ -173,6 +197,11 @@ async def do_upload(
             except Exception:
                 pass
 
+    except asyncio.CancelledError:
+        try:
+            await status_msg.edit_text("❌ **Process cancelled by user.**")
+        except Exception:
+            pass
     except ValueError as e:
         await status_msg.edit_text(f"❌ {e}")
     except Exception as e:
@@ -305,6 +334,22 @@ async def cb_quality(client: Client, callback_query: CallbackQuery):
         "format_id": None if format_id == "best" else format_id
     }
     await ask_mode(callback_query.message, user_id, pending["filename"])
+
+
+@Client.on_callback_query(filters.regex(r"^cancel:(\d+)$"))
+async def cb_cancel(client: Client, callback_query: CallbackQuery):
+    user_id = callback_query.from_user.id
+    target_id = int(callback_query.data.split(":")[1])
+
+    if user_id != target_id:
+        return await callback_query.answer("Not your process!", show_alert=True)
+
+    task = ACTIVE_TASKS.get(user_id)
+    if not task:
+        return await callback_query.answer("No active process to cancel.", show_alert=True)
+
+    task.cancel()
+    await callback_query.answer("Cancelling process…")
 
 
 @Client.on_callback_query(filters.regex(r"^skip_rename:(\d+)$"))

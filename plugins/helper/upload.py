@@ -9,6 +9,7 @@ import urllib.parse
 import aiohttp
 import aiofiles
 from pyrogram import Client
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
 
 PROGRESS_UPDATE_DELAY = 5  # seconds between progress edits
@@ -148,10 +149,17 @@ def is_cobalt_url(url: str) -> bool:
         return False
 
 
-async def _safe_edit(msg, text: str):
+def cancel_button(user_id: int) -> InlineKeyboardMarkup:
+    """Build a simple cancel button markup."""
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("✖️ Cancel", callback_data=f"cancel:{user_id}")
+    ]])
+
+
+async def _safe_edit(msg, text: str, reply_markup=None):
     """Edit a Telegram message, silently ignoring all errors."""
     try:
-        await msg.edit_text(text)
+        await msg.edit_text(text, reply_markup=reply_markup)
     except Exception:
         pass
 
@@ -274,6 +282,7 @@ async def download_ytdlp(
     filename: str,
     progress_msg,
     start_time_ref: list,
+    user_id: int,
     format_id: str = None,
 ) -> tuple[str, str]:
     """
@@ -312,7 +321,10 @@ async def download_ytdlp(
                 + (f"\n**Speed:** {humanbytes(speed)}/s" if speed else "")
                 + (f"\n**ETA:** {time_formatter(eta)}" if eta else "")
             )
-            asyncio.run_coroutine_threadsafe(_safe_edit(progress_msg, text), loop)
+            asyncio.run_coroutine_threadsafe(
+                _safe_edit(progress_msg, text, reply_markup=cancel_button(user_id)),
+                loop
+            )
 
     # ── Build format string based on ffmpeg availability ─────────────────────
     ffmpeg_available = await check_ffmpeg()
@@ -396,6 +408,7 @@ async def download_cobalt(
     filename: str,
     progress_msg,
     start_time_ref: list,
+    user_id: int,
 ) -> tuple[str, str]:
     """
     Download content using the cobalt API (fallback for Instagram/Pinterest).
@@ -421,7 +434,11 @@ async def download_cobalt(
     }
 
     try:
-        await _safe_edit(progress_msg, "📥 **Performing dark magic…** 🪄\n_✨ summoning your content from the void…_")
+        await _safe_edit(
+            progress_msg,
+            "📥 **Performing dark magic…** 🪄\n_✨ summoning your content from the void…_",
+            reply_markup=cancel_button(user_id)
+        )
 
         async with aiohttp.ClientSession() as session:
             # Step 1: Ask cobalt for the download URL
@@ -466,7 +483,7 @@ async def download_cobalt(
             out_path = os.path.join(out_dir, f"{safe_stem}{ext}")
 
             # Step 2: Download the actual file
-            await _safe_edit(progress_msg, "📥 **Casting download spell…** 🔮")
+            await _safe_edit(progress_msg, "📥 **Casting download spell…** 🔮", reply_markup=cancel_button(user_id))
 
             async with session.get(
                 download_url_str,
@@ -493,7 +510,7 @@ async def download_cobalt(
                                 + (f" / {humanbytes(total)}" if total else "")
                                 + (f"\n**Speed:** {humanbytes(speed)}/s" if speed else "")
                             )
-                            await _safe_edit(progress_msg, text)
+                            await _safe_edit(progress_msg, text, reply_markup=cancel_button(user_id))
                             last_edit = now
 
         mime = mimetypes.guess_type(out_path)[0] or "video/mp4"
@@ -594,7 +611,7 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
 
 # ── Download helpers ──────────────────────────────────────────────────────────
 
-async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: list) -> str:
+async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: list, user_id: int) -> str:
     """
     Use ffmpeg to download an HLS/DASH/TS stream and remux it to mp4.
     Shows elapsed-time progress (no size info available for streams).
@@ -637,7 +654,8 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
             try:
                 await progress_msg.edit_text(
                     f"📥 **Weaving the stream together…** 🧵\n"
-                    f"⏱ Elapsed: {time_formatter(elapsed)}"
+                    f"⏱ Elapsed: {time_formatter(elapsed)}",
+                    reply_markup=cancel_button(user_id)
                 )
             except Exception:
                 pass
@@ -652,7 +670,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
     return out_path
 
 
-async def download_url(url: str, filename: str, progress_msg, start_time_ref: list, format_id: str = None):
+async def download_url(url: str, filename: str, progress_msg, start_time_ref: list, user_id: int, format_id: str = None):
     """
     Stream-download a URL to disk, editing progress_msg periodically.
     Returns (path, mime_type) on success or raises.
@@ -687,11 +705,11 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
 
         try:
             status_text = "📥 **Doing some black magic…** 🪄\n_(connecting to the dark side…)_"
-            await progress_msg.edit_text(status_text)
+            await progress_msg.edit_text(status_text, reply_markup=cancel_button(user_id))
         except Exception:
             pass
         try:
-            return await download_ytdlp(url, filename, progress_msg, start_time_ref, format_id=format_id)
+            return await download_ytdlp(url, filename, progress_msg, start_time_ref, user_id, format_id=format_id)
         except Exception as ytdlp_err:
             # If yt-dlp fails and cobalt supports this URL, try cobalt as fallback
             if is_cobalt_url(url):
@@ -699,7 +717,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                     f"yt-dlp failed for {url}, trying cobalt fallback: {ytdlp_err}"
                 )
                 try:
-                    return await download_cobalt(url, filename, progress_msg, start_time_ref)
+                    return await download_cobalt(url, filename, progress_msg, start_time_ref, user_id)
                 except Exception as cobalt_err:
                     # Both failed — raise the original yt-dlp error with cobalt context
                     raise ValueError(
@@ -725,11 +743,12 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
         try:
             await progress_msg.edit_text(
                 "📥 **Downloading stream…**\n"
-                "_(live stream detected — stitching it together…)_ 🧵"
+                "_(live stream detected — stitching it together…)_ 🧵",
+                reply_markup=cancel_button(user_id)
             )
         except Exception:
             pass
-        await _download_hls(url, mp4_path, progress_msg, start_time_ref)
+        await _download_hls(url, mp4_path, progress_msg, start_time_ref, user_id)
         return mp4_path, "video/mp4"
 
     # ── Standard aiohttp streaming download ──────────────────────────────────
@@ -773,7 +792,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                             f"**ETA:** {time_formatter(eta)}"
                         )
                         try:
-                            await progress_msg.edit_text(text)
+                            await progress_msg.edit_text(text, reply_markup=cancel_button(user_id))
                         except Exception:
                             pass
                         last_edit = now
@@ -824,7 +843,7 @@ async def upload_file(
             f"**ETA:** {time_formatter(eta)}"
         )
         try:
-            await progress_msg.edit_text(text)
+            await progress_msg.edit_text(text, reply_markup=cancel_button(user_id))
         except Exception:
             pass
         last_edit[0] = now
@@ -838,7 +857,7 @@ async def upload_file(
     meta = {"duration": 0, "width": 0, "height": 0}
     if is_video:
         try:
-            await progress_msg.edit_text("🔍 Reading video metadata…")
+            await progress_msg.edit_text("🔍 Reading video metadata…", reply_markup=cancel_button(chat_id))
         except Exception:
             pass
         meta = await get_video_metadata(file_path)
@@ -859,7 +878,7 @@ async def upload_file(
     if not thumb_local and is_video:
         # No custom thumb → auto-generate from video frame
         try:
-            await progress_msg.edit_text("🖼️ Generating thumbnail…")
+            await progress_msg.edit_text("🖼️ Generating thumbnail…", reply_markup=cancel_button(chat_id))
         except Exception:
             pass
         thumb_local = await generate_video_thumbnail(file_path, chat_id, meta["duration"])

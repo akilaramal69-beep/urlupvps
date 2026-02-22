@@ -4,6 +4,7 @@ import os
 import json
 import mimetypes
 import re
+import shutil
 import urllib.parse
 import aiohttp
 import aiofiles
@@ -11,6 +12,38 @@ from pyrogram import Client
 from plugins.config import Config
 
 PROGRESS_UPDATE_DELAY = 5  # seconds between progress edits
+
+
+def _get_ffmpeg_bin() -> str:
+    """Return the actual ffmpeg binary path, checking FFMPEG_PATH and PATH."""
+    path = Config.FFMPEG_PATH  # could be 'ffmpeg' or '/usr/bin/ffmpeg'
+    # If it already looks like a binary (has no dir separators), use shutil.which
+    if os.sep not in path and '/' not in path:
+        found = shutil.which(path)
+        if found:
+            return found
+    if os.path.isfile(path):
+        return path
+    # Last resort: try well-known locations
+    for candidate in ["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg"]:
+        if os.path.isfile(candidate):
+            return candidate
+    return path  # return whatever was configured, let the caller fail
+
+
+def _get_ffmpeg_dir() -> str:
+    """Return the DIRECTORY containing ffmpeg — what yt-dlp expects for ffmpeg_location."""
+    return os.path.dirname(_get_ffmpeg_bin()) or None
+
+
+def _get_ffprobe_bin() -> str:
+    """Return the ffprobe binary path (same dir as ffmpeg)."""
+    ffmpeg_dir = os.path.dirname(_get_ffmpeg_bin())
+    ffprobe = os.path.join(ffmpeg_dir, "ffprobe") if ffmpeg_dir else "ffprobe"
+    if os.path.isfile(ffprobe):
+        return ffprobe
+    found = shutil.which("ffprobe")
+    return found or "ffprobe"
 
 # ── Streaming / HLS detection ─────────────────────────────────────────────────
 
@@ -128,10 +161,10 @@ async def fetch_ytdlp_title(url: str) -> str | None:
     return await loop.run_in_executor(None, _fetch)
 
 async def check_ffmpeg() -> bool:
-    """Check if ffmpeg is available in the system PATH or configured path."""
+    """Check if ffmpeg is available."""
     try:
         proc = await asyncio.create_subprocess_exec(
-            Config.FFMPEG_PATH, "-version",
+            _get_ffmpeg_bin(), "-version",
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL
         )
@@ -184,24 +217,40 @@ async def download_ytdlp(
             )
             asyncio.run_coroutine_threadsafe(_safe_edit(progress_msg, text), loop)
 
-    ydl_opts = {
-        # Prefer H.264 mp4 + M4A audio; fall back to best available
-        "format": (
+    # ── Build format string based on ffmpeg availability ─────────────────────
+    ffmpeg_available = await check_ffmpeg()
+    if ffmpeg_available:
+        # ffmpeg found → prefer best quality separate streams, merge to mp4
+        fmt = (
             "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]"
             "/bestvideo[height<=1080]+bestaudio"
             "/best[height<=1080]/best"
-        ),
+        )
+    else:
+        # NO ffmpeg → only pick formats that are already a single file (no merge needed)
+        fmt = (
+            "best[height<=1080][ext=mp4]"
+            "/best[height<=1080]"
+            "/best"
+        )
+
+    ydl_opts = {
+        "format": fmt,
         "outtmpl": outtmpl,
         "progress_hooks": [_progress_hook],
         "quiet": True,
         "no_warnings": True,
         "merge_output_format": "mp4",
         "overwrites": True,
-        "noplaylist": True,          # single video only
+        "noplaylist": True,
         "max_filesize": Config.MAX_FILE_SIZE,
         "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "ffmpeg_location": Config.FFMPEG_PATH,
     }
+
+    # Set ffmpeg_location to the DIRECTORY, not the binary path
+    ffmpeg_dir = _get_ffmpeg_dir()
+    if ffmpeg_dir:
+        ydl_opts["ffmpeg_location"] = ffmpeg_dir
 
     if Config.COOKIES_FILE and os.path.exists(Config.COOKIES_FILE):
         ydl_opts["cookiefile"] = Config.COOKIES_FILE
@@ -212,10 +261,6 @@ async def download_ytdlp(
     # Platform specific tweaks
     if "reddit.com" in url or "v.redd.it" in url:
         ydl_opts["referer"] = "https://www.reddit.com/"
-        # Check for ffmpeg for reddit as it often needs merging
-        if not await check_ffmpeg():
-            await progress_msg.edit_text("⚠️ **Error:** `ffmpeg` is required for Reddit videos but not found on host.\nContact owner.")
-            raise RuntimeError("ffmpeg not found for Reddit download")
 
     def _run() -> str:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -278,7 +323,7 @@ async def get_video_metadata(file_path: str) -> dict:
     """
     try:
         proc = await asyncio.create_subprocess_exec(
-            "ffprobe",
+            _get_ffprobe_bin(),
             "-v", "quiet",
             "-print_format", "json",
             "-show_streams",
@@ -311,7 +356,7 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
     seek = max(1, int(duration * 0.1)) if duration else 1
     try:
         proc = await asyncio.create_subprocess_exec(
-            "ffmpeg",
+            _get_ffmpeg_bin(),
             "-y",
             "-ss", str(seek),
             "-i", file_path,
@@ -341,7 +386,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
     last_edit = start_time_ref[0]
 
     proc = await asyncio.create_subprocess_exec(
-        "ffmpeg", "-y",
+        _get_ffmpeg_bin(), "-y",
         "-i", url,
         "-c", "copy",
         "-bsf:a", "aac_adtstoasc",   # fix AAC bitstream for mp4 container

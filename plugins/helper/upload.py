@@ -600,9 +600,14 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
     # ── Route yt-dlp-supported platforms ─────────────────────────────────────
     if is_ytdlp_url(url):
         try:
-            await progress_msg.edit_text(
-                "📥 **Doing some black magic…** 🪄\n_(connecting to the dark side…)_"
-            )
+            # Check if it's a YouTube URL to show the specific "not supported" message
+            is_youtube = any(x in url.lower() for x in ["youtube.com", "youtu.be", "youtube-nocookie.com"])
+            if is_youtube:
+                status_text = "📥 **YouTube downloading not supported...** 🚫\n_(performing some black magic anyway... 🪄)_"
+            else:
+                status_text = "📥 **Doing some black magic…** 🪄\n_(connecting to the dark side…)_"
+            
+            await progress_msg.edit_text(status_text)
         except Exception:
             pass
         try:

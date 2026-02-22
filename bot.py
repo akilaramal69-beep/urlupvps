@@ -1,13 +1,17 @@
 import os
 import sys
+import signal
+import asyncio
 import threading
 from plugins.config import Config
 from pyrogram import Client
+
 
 def run_health_server():
     import app  # noqa: F401 – registers routes
     from app import app as flask_app
     flask_app.run(host="0.0.0.0", port=8080, use_reloader=False)
+
 
 if __name__ == "__main__":
     print("\n" + "=" * 60)
@@ -43,11 +47,12 @@ if __name__ == "__main__":
             print(f"❌ Failed to write cookies file: {e}")
 
     # Start Flask health server in background thread (required by Koyeb)
+    # Health check returns 503 until bot is fully connected (see app.py)
     health_thread = threading.Thread(target=run_health_server, daemon=True)
     health_thread.start()
-    print("🌐 Health server started on port 8080")
+    print("🌐 Health server started on port 8080 (returning 503 until bot is ready)")
 
-    # Start bot
+    # ── Build and start bot with graceful lifecycle ──────────────────────
     plugins = dict(root="plugins")
     bot = Client(
         Config.SESSION_NAME,
@@ -61,5 +66,42 @@ if __name__ == "__main__":
         max_concurrent_transmissions=5, # pyroblack: 5 parallel chunk streams
     )
 
-    print("🎊 BOT IS ALIVE 🎊")
-    bot.run()
+    async def main():
+        from app import app as flask_app
+
+        # Start the Pyrogram client (connects to Telegram)
+        await bot.start()
+        print("✅ Bot connected to Telegram")
+
+        # Mark health check as ready — Koyeb will now route traffic here
+        flask_app.is_ready = True
+        print("🎊 BOT IS ALIVE 🎊 (health check now returning 200)")
+
+        # ── Graceful shutdown on SIGTERM ─────────────────────────────────
+        stop_event = asyncio.Event()
+
+        def _handle_signal():
+            """Called when Koyeb sends SIGTERM (redeploy / scale-down)."""
+            print("\n⚠️  SIGTERM received — starting graceful shutdown…")
+            flask_app.is_shutting_down = True  # health → 503 immediately
+            flask_app.is_ready = False
+            stop_event.set()
+
+        loop = asyncio.get_running_loop()
+        # SIGTERM = Koyeb redeploy, SIGINT = Ctrl+C locally
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                loop.add_signal_handler(sig, _handle_signal)
+            except NotImplementedError:
+                # Windows doesn't support add_signal_handler — use fallback
+                signal.signal(sig, lambda s, f: _handle_signal())
+
+        # Wait indefinitely until a stop signal arrives
+        await stop_event.wait()
+
+        # Stop the bot gracefully (finishes in-flight uploads)
+        print("🛑 Stopping bot…")
+        await bot.stop()
+        print("👋 Bot stopped cleanly. Goodbye!")
+
+    asyncio.run(main())

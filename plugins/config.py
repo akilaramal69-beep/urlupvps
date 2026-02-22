@@ -3,7 +3,7 @@ import logging
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[logging.FileHandler("log.txt"), logging.StreamHandler()],
+    handlers=[logging.StreamHandler()],
     level=logging.INFO,
 )
 
@@ -44,3 +44,4 @@ class Config:
     COOKIES_FILE: str = os.environ.get("COOKIES_FILE", "cookies.txt")
     PROXY: str = os.environ.get("PROXY", "")
     FFMPEG_PATH: str = os.environ.get("FFMPEG_PATH", "ffmpeg")
+    SESSION_NAME: str = "url_uploader_bot"

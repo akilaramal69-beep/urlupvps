@@ -291,7 +291,7 @@ def humanbytes(size: int) -> str:
         return "0 B"
     for unit in ["B", "KB", "MB", "GB", "TB"]:
         if size < 1024:
-            return f"{size:.2f} {unit}"
+            return f"{size:.2f} {unit}" if unit != "B" else f"{int(size)} B"
         size /= 1024
     return f"{size:.2f} PB"
 
@@ -587,7 +587,6 @@ async def upload_file(
 
     # ── 2. Resolve thumbnail ───────────────────────────────────────────────────
     thumb_local = None
-    auto_thumb = False
 
     if thumb_file_id:
         # User has a saved thumbnail — download it from Telegram
@@ -634,7 +633,7 @@ async def upload_file(
             await client.send_audio(chat_id, file_path, **kwargs)
         elif is_image:
             await client.send_photo(chat_id, file_path,
-                                    caption=caption, progress=_progress)
+                                    caption=caption, parse_mode=None, progress=_progress)
         else:
             await client.send_document(chat_id, file_path, **kwargs)
     finally:

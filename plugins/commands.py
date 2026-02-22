@@ -193,11 +193,12 @@ async def start_handler(client: Client, message: Message):
     if await is_banned(user.id):
         return await message.reply_text("🚫 You are banned from using this bot.")
 
-    kb = InlineKeyboardMarkup([
-        [InlineKeyboardButton("📢 Updates", url=f"https://t.me/{Config.UPDATES_CHANNEL}")],
-        [InlineKeyboardButton("❓ Help", callback_data="help"),
-         InlineKeyboardButton("ℹ️ About", callback_data="about")],
-    ])
+    buttons = []
+    if Config.UPDATES_CHANNEL:
+        buttons.append([InlineKeyboardButton("📢 Updates", url=f"https://t.me/{Config.UPDATES_CHANNEL}")])
+    buttons.append([InlineKeyboardButton("❓ Help", callback_data="help"),
+                    InlineKeyboardButton("ℹ️ About", callback_data="about")])
+    kb = InlineKeyboardMarkup(buttons)
     await message.reply_text(
         f"👋 Hello **{user.first_name}**!\n\n"
         "I can upload files up to **2 GB** to Telegram from any direct URL.\n\n"

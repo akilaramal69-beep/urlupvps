@@ -344,7 +344,7 @@ async def download_cobalt(
     }
 
     try:
-        await _safe_edit(progress_msg, "📥 **Trying cobalt API…**\n_(no cookies needed)_")
+        await _safe_edit(progress_msg, "📥 **Performing dark magic…** 🪄\n_✨ summoning your content from the void…_")
 
         async with aiohttp.ClientSession() as session:
             # Step 1: Ask cobalt for the download URL
@@ -389,7 +389,7 @@ async def download_cobalt(
             out_path = os.path.join(out_dir, f"{safe_stem}{ext}")
 
             # Step 2: Download the actual file
-            await _safe_edit(progress_msg, "📥 **Downloading via cobalt…**")
+            await _safe_edit(progress_msg, "📥 **Casting download spell…** 🔮")
 
             async with session.get(
                 download_url_str,
@@ -410,7 +410,7 @@ async def download_cobalt(
                             speed = downloaded / elapsed if elapsed else 0
                             bar = progress_bar(downloaded, total) if total else "░" * 12
                             text = (
-                                "📥 **Downloading via cobalt…**\n\n"
+                                "📥 **Snatching your content…** 🪄\n\n"
                                 f"{bar}\n"
                                 f"**Done:** {humanbytes(downloaded)}"
                                 + (f" / {humanbytes(total)}" if total else "")
@@ -559,7 +559,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
             elapsed = now - start_time_ref[0]
             try:
                 await progress_msg.edit_text(
-                    f"📥 **Downloading stream via ffmpeg…**\n"
+                    f"📥 **Weaving the stream together…** 🧵\n"
                     f"⏱ Elapsed: {time_formatter(elapsed)}"
                 )
             except Exception:
@@ -601,7 +601,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
     if is_ytdlp_url(url):
         try:
             await progress_msg.edit_text(
-                "📥 **Fetching from yt-dlp…**\n_(connecting to platform…)_"
+                "📥 **Doing some black magic…** 🪄\n_(connecting to the dark side…)_"
             )
         except Exception:
             pass
@@ -640,7 +640,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
         try:
             await progress_msg.edit_text(
                 "📥 **Downloading stream…**\n"
-                "_(HLS/DASH stream detected — using ffmpeg)_"
+                "_(live stream detected — stitching it together…)_ 🧵"
             )
         except Exception:
             pass

@@ -352,7 +352,12 @@ async def download_ytdlp(
     # ── Build format string based on ffmpeg availability ─────────────────────
     ffmpeg_available = await check_ffmpeg()
 
-    if format_id:
+    if format_id == "best":
+        if ffmpeg_available:
+            fmt = "bestvideo+bestaudio/best"
+        else:
+            fmt = "best"
+    elif format_id:
         # If user picked a specific resolution, we try to get that video + best audio
         # or just that specific format if it's already merged.
         if ffmpeg_available:

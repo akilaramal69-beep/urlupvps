@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>URL Uploader Mini App</title>
+    <!-- Telegram WebApp JS Script -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts for modern typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Main Top Banner Ad Placement -->
+        <div class="ad-banner top-ad">
+            <span class="ad-label">Advertisement Place Here</span>
+        </div>
+
+        <!-- Header -->
+        <header class="hero-header">
+            <div class="hero-icon">⬇️</div>
+            <h1>Cloud Uploader</h1>
+            <p>Paste a media link below to beam it directly to your chat instantly.</p>
+        </header>
+
+        <!-- Main Input Form -->
+        <main class="content-panel">
+            <form id="urlForm" class="input-form">
+                <div class="input-group">
+                    <input type="url" id="linkInput" placeholder="https://instagram.com/p/..." required
+                        autocomplete="off">
+                    <button type="submit" id="checkBtn">
+                        <span id="btnText">🔍 Scan</span>
+                        <div class="loader hidden" id="scanLoader"></div>
+                    </button>
+                </div>
+                <div id="errorMsg" class="error-msg hidden"></div>
+            </form>
+
+            <div id="qualitySection" class="quality-selector hidden">
+                <h3 class="section-title">Select Quality</h3>
+                <div id="qualityList" class="quality-grid">
+                    <!-- Format buttons will be injected here via JS -->
+                </div>
+            </div>
+
+            <!-- Upload Mode Section -->
+            <div id="modeSection" class="mode-selector hidden">
+                <h3 class="section-title">Upload As</h3>
+                <div class="mode-grid">
+                    <button class="mode-btn mode-selected" data-mode="media">🎬 Media/Video</button>
+                    <button class="mode-btn" data-mode="doc">📄 Document</button>
+                </div>
+                <button id="finalDownloadBtn" class="primary-btn pulse">🚀 Beam to Chat</button>
+            </div>
+
+            <div id="successNotice" class="success-notice hidden">
+                <div class="check-icon">✅</div>
+                <h3>Request Sent!</h3>
+                <p>You can safely close this window. Your file will arrive in the chat momentarily.</p>
+                <button id="closeAppBtn" class="secondary-btn">Close Application</button>
+            </div>
+        </main>
+
+        <!-- Bottom Banner Ad Placement -->
+        <div class="ad-banner bottom-ad">
+            <span class="ad-label">Sponsor / Advertisement</span>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script src="app.js"></script>
+</body>
+
+</html>

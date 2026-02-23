@@ -1,6 +1,9 @@
-from flask import Flask
+import os
+import asyncio
+from flask import Flask, request, jsonify, send_from_directory
 
-app = Flask(__name__)
+# Serve the MiniApp directly from the new `web/` folder
+app = Flask(__name__, static_folder="web")
 
 # Set to True by bot.py once the Pyrogram client is connected to Telegram.
 # Koyeb will only route traffic once /health returns 200.
@@ -16,9 +19,57 @@ def index():
         return "🔄 Bot is shutting down…", 503
     if not app.is_ready:
         return "⏳ Bot is starting…", 503
-    return "🤖 URL Uploader Bot is running!", 200
+    return send_from_directory("web", "index.html")
+
+@app.route("/<path:path>")
+def serve_static(path):
+    return send_from_directory("web", path)
 
 
+@app.route("/api/formats", methods=["POST"])
+def api_formats():
+    """Endpoint for MiniApp to extract video qualities without uploading."""
+    if not app.is_ready:
+        return {"error": "Bot is not ready"}, 503
+
+    data = request.json
+    url = data.get("url")
+    if not url:
+        return {"error": "No URL provided"}, 400
+
+    from plugins.helper.upload import fetch_ytdlp_formats
+    
+    # Needs to spawn in loop since Flask is synchronous here
+    try:
+        formats = asyncio.run(fetch_ytdlp_formats(url))
+        return jsonify({"formats": formats}), 200
+    except Exception as e:
+        return {"error": str(e)}, 500
+
+
+@app.route("/api/download", methods=["POST"])
+def api_download():
+    """Triggered when user clicks 'Beam to Chat' in the MiniApp"""
+    if not app.is_ready:
+        return {"error": "Bot is not ready"}, 503
+
+    data = request.json
+    url = data.get("url")
+    chat_id = data.get("chat_id")
+    format_id = data.get("format_id")
+    mode = data.get("mode", "media")
+
+    if not url or not chat_id:
+        return {"error": "URL or chat_id missing."}, 400
+
+    from plugins.commands import trigger_webapp_download
+    
+    # We must quickly queue this task onto Pyrogram's async loop
+    try:
+         asyncio.run(trigger_webapp_download(chat_id, url, format_id, mode))
+         return jsonify({"status": "queued"}), 200
+    except Exception as e:
+         return {"error": str(e)}, 500
 @app.route("/health")
 def health():
     if app.is_shutting_down:

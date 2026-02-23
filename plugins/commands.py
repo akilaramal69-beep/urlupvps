@@ -271,7 +271,13 @@ async def start_handler(client: Client, message: Message):
     if await is_banned(user.id):
         return await message.reply_text("🚫 You are banned from using this bot.")
 
+    from pyrogram.types import WebAppInfo
+    app_url = "https://permanent-coral-akila-519a0c52.koyeb.app" # The hosted URL of our Flask server
+    
     buttons = []
+    # Add the primary Mini App Launch Button
+    buttons.append([InlineKeyboardButton("📱 Open Web Interface 📱", web_app=WebAppInfo(url=app_url))])
+    
     if Config.UPDATES_CHANNEL:
         buttons.append([InlineKeyboardButton("📢 Updates", url=f"https://t.me/{Config.UPDATES_CHANNEL}")])
     buttons.append([InlineKeyboardButton("❓ Help", callback_data="help"),
@@ -280,8 +286,8 @@ async def start_handler(client: Client, message: Message):
     await message.reply_text(
         f"👋 Hello **{user.first_name}**!\n\n"
         "I can upload files up to **2 GB** to Telegram from any direct URL.\n\n"
-        "📤 Send a URL or use `/upload <url>` to get started!\n"
-        "✏️ I'll ask you to rename and choose upload mode before uploading.",
+        "📱 **Click the big Web Interface button below to try the new Mini App!**\n"
+        "(You can also send a URL or use `/upload <url>` normally without it).",
         reply_markup=kb,
         quote=True,
     )
@@ -615,3 +621,40 @@ async def show_thumb(client: Client, message: Message):
 async def del_thumb(client: Client, message: Message):
     await update_user(message.from_user.id, {"thumb": None})
     await message.reply_text("✅ Thumbnail deleted.", quote=True)
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  WebApp Bridge Logic (Called by Flask)
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: str):
+    """
+    Called by Flask route `/api/download` to push a task directly into the bot queue.
+    Because Flask handles the request synchronously, it fires this onto the main event loop.
+    """
+    from bot import app as pyro_client
+    
+    # We must quickly send an "Uploading..." stub to the user using the Pyrogram app
+    status_msg = await pyro_client.send_message(
+        chat_id=chat_id,
+        text=f"📥 **Web App Request Received:**\n`{url}`\n\n_Preparing download..._"
+    )
+    
+    # Fake a 'filename' so our internal routines execute.
+    filename = extract_filename(url)
+    
+    # Offload the heavy work onto `do_upload` logic
+    # The mode string comes across as 'media' or 'doc'
+    force_document = (mode == "doc")
+    
+    # Fire and forget onto the active loop
+    asyncio.create_task(
+        do_upload(
+            pyro_client,
+            status_msg,  # Use the status_msg itself as the "reply_to" context
+            chat_id,
+            url,
+            filename,
+            force_document=force_document,
+            format_id=format_id
+        )
+    )

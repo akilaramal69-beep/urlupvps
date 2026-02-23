@@ -61,6 +61,8 @@ def api_download():
         return {"error": "URL or chat_id missing."}, 400
 
     chat_id = int(data.get("chat_id"))
+    format_id = data.get("format_id")
+    mode = data.get("mode", "media")
 
     from plugins.commands import trigger_webapp_download
     

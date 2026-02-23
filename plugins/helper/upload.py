@@ -222,15 +222,25 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                 info = ydl.extract_info(url, download=False)
                 formats = info.get("formats", [])
                 
+                # Find the best audio size to add to video-only stream sizes
+                best_audio_size = 0
+                for f in formats:
+                    if f.get("vcodec") == "none" and f.get("acodec") != "none":
+                        size = f.get("filesize") or f.get("filesize_approx") or 0
+                        if size > best_audio_size:
+                            best_audio_size = size
+
                 # Filter for useful formats: usually we want mp4/mkv with video+audio 
                 # or best video and best audio to merge.
-                # However, to keep the UI simple, we'll extract unique heights.
                 available = {}
                 for f in formats:
                     height = f.get("height")
                     # We want formats with video. If no height, we can't label it properly for resolution choice.
                     if height and f.get("vcodec") != "none":
-                        res = f"{height}p"
+                        fps = f.get("fps")
+                        fps_str = f" {fps}fps" if fps and fps > 30 else ""
+                        res = f"{height}p{fps_str}"
+
                         # Keep the format with the highest bitrate/quality for this specific resolution
                         if res not in available:
                             available[res] = f
@@ -240,11 +250,21 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                                 available[res] = f
                 
                 results = []
-                # Sort by height descending (e.g., 1080p, 720p, ...)
-                sorted_res = sorted(available.keys(), key=lambda x: int(x[:-1]), reverse=True)
+                # Sort by height descending (e.g., 1080p, 720p, ...) -- need to extract just the numbers out of e.g. "1080p 60fps"
+                sorted_res = sorted(
+                    available.keys(), 
+                    key=lambda x: int(re.search(r'(\d+)p', x).group(1)) if re.search(r'(\d+)p', x) else 0, 
+                    reverse=True
+                )
+                
                 for res in sorted_res:
                     f = available[res]
                     size = f.get("filesize") or f.get("filesize_approx") or 0
+                    
+                    # If this stream lacks audio, add the best audio size we found
+                    if f.get("acodec") == "none":
+                        size += best_audio_size
+                        
                     results.append({
                         "format_id": f["format_id"],
                         "resolution": res,
@@ -284,11 +304,13 @@ async def download_ytdlp(
     start_time_ref: list,
     user_id: int,
     format_id: str = None,
+    cancel_ref: list = None,
 ) -> tuple[str, str]:
     """
     Download content using yt-dlp with live progress.
     Uses the user-supplied filename as the output stem.
     If format_id is provided, it attempts to download that specific format.
+    Pass cancel_ref=[False] to safely abort via asyncio.
     Returns (file_path, mime_type).
     """
     start_time_ref[0] = time.time()
@@ -304,6 +326,9 @@ async def download_ytdlp(
     outtmpl = os.path.join(out_dir, f"{safe_stem}.%(ext)s")
 
     def _progress_hook(d: dict):
+        if cancel_ref and cancel_ref[0]:
+            raise asyncio.CancelledError("Download cancelled by user.")
+
         now = time.time()
         if d["status"] == "downloading" and now - last_edit[0] >= PROGRESS_UPDATE_DELAY:
             last_edit[0] = now
@@ -362,6 +387,7 @@ async def download_ytdlp(
         "noplaylist": True,
         "max_filesize": Config.MAX_FILE_SIZE,
         "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "concurrent_fragment_downloads": 5, # Dramatically boosts DASH/HLS fragment speeds
     }
 
     # Set ffmpeg_location to the DIRECTORY, not the binary path
@@ -409,6 +435,7 @@ async def download_cobalt(
     progress_msg,
     start_time_ref: list,
     user_id: int,
+    cancel_ref: list = None,
 ) -> tuple[str, str]:
     """
     Download content using the cobalt API (fallback for Instagram/Pinterest).
@@ -496,6 +523,9 @@ async def download_cobalt(
 
                 async with aiofiles.open(out_path, "wb") as f:
                     async for chunk in dl_resp.content.iter_chunked(Config.CHUNK_SIZE):
+                        if cancel_ref and cancel_ref[0]:
+                            raise asyncio.CancelledError("Download cancelled.")
+
                         await f.write(chunk)
                         downloaded += len(chunk)
                         now = time.time()
@@ -611,7 +641,7 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
 
 # ── Download helpers ──────────────────────────────────────────────────────────
 
-async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: list, user_id: int) -> str:
+async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: list, user_id: int, cancel_ref: list = None) -> str:
     """
     Use ffmpeg to download an HLS/DASH/TS stream and remux it to mp4.
     Shows elapsed-time progress (no size info available for streams).
@@ -648,6 +678,14 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
             break  # process finished
         except asyncio.TimeoutError:
             pass  # still running, update progress
+        
+        if cancel_ref and cancel_ref[0]:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            raise asyncio.CancelledError("Download cancelled.")
+
         now = time.time()
         if now - last_edit >= PROGRESS_UPDATE_DELAY:
             elapsed = now - start_time_ref[0]
@@ -670,7 +708,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
     return out_path
 
 
-async def download_url(url: str, filename: str, progress_msg, start_time_ref: list, user_id: int, format_id: str = None):
+async def download_url(url: str, filename: str, progress_msg, start_time_ref: list, user_id: int, format_id: str = None, cancel_ref: list = None):
     """
     Stream-download a URL to disk, editing progress_msg periodically.
     Returns (path, mime_type) on success or raises.
@@ -709,15 +747,17 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
         except Exception:
             pass
         try:
-            return await download_ytdlp(url, filename, progress_msg, start_time_ref, user_id, format_id=format_id)
+            return await download_ytdlp(url, filename, progress_msg, start_time_ref, user_id, format_id=format_id, cancel_ref=cancel_ref)
         except Exception as ytdlp_err:
+            if isinstance(ytdlp_err, asyncio.CancelledError):
+                raise
             # If yt-dlp fails and cobalt supports this URL, try cobalt as fallback
             if is_cobalt_url(url):
                 Config.LOGGER.info(
                     f"yt-dlp failed for {url}, trying cobalt fallback: {ytdlp_err}"
                 )
                 try:
-                    return await download_cobalt(url, filename, progress_msg, start_time_ref, user_id)
+                    return await download_cobalt(url, filename, progress_msg, start_time_ref, user_id, cancel_ref=cancel_ref)
                 except Exception as cobalt_err:
                     # Both failed — raise the original yt-dlp error with cobalt context
                     raise ValueError(
@@ -748,7 +788,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             )
         except Exception:
             pass
-        await _download_hls(url, mp4_path, progress_msg, start_time_ref, user_id)
+        await _download_hls(url, mp4_path, progress_msg, start_time_ref, user_id, cancel_ref=cancel_ref)
         return mp4_path, "video/mp4"
 
     # ── Standard aiohttp streaming download ──────────────────────────────────
@@ -815,6 +855,7 @@ async def upload_file(
     progress_msg,
     start_time_ref: list,
     force_document: bool = False,
+    cancel_ref: list = None,
 ):
     """
     Upload a local file to Telegram with:
@@ -828,6 +869,9 @@ async def upload_file(
     start_time_ref[0] = time.time()
 
     async def _progress(current: int, total: int):
+        if cancel_ref and cancel_ref[0]:
+            raise asyncio.CancelledError("Upload cancelled.")
+            
         now = time.time()
         if now - last_edit[0] < PROGRESS_UPDATE_DELAY:
             return

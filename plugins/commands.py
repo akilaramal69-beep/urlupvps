@@ -134,10 +134,12 @@ async def do_upload(
     format_id: str = None,
 ):
     """Wrapper to run the actual upload logic as a cancellable task."""
+    cancel_ref = [False]
     task = asyncio.create_task(_do_upload_logic(
-        client, reply_to, user_id, url, filename, force_document, format_id
+        client, reply_to, user_id, url, filename, cancel_ref, force_document, format_id
     ))
-    ACTIVE_TASKS[user_id] = task
+    # Combine task and cancel_ref so we can trigger True upon cancel button press
+    ACTIVE_TASKS[user_id] = (task, cancel_ref)
     try:
         await task
     except asyncio.CancelledError:
@@ -153,6 +155,7 @@ async def _do_upload_logic(
     user_id: int,              # real user id (NOT from reply_to.from_user)
     url: str,
     filename: str,
+    cancel_ref: list,
     force_document: bool = False,
     format_id: str = None,
 ):
@@ -162,7 +165,7 @@ async def _do_upload_logic(
     start_time = [time.time()]
     file_path = None
     try:
-        file_path, mime = await download_url(url, filename, status_msg, start_time, user_id, format_id=format_id)
+        file_path, mime = await download_url(url, filename, status_msg, start_time, user_id, format_id=format_id, cancel_ref=cancel_ref)
         file_size = os.path.getsize(file_path)
 
         # ── User settings ──────────────────────────────────────────────────
@@ -177,6 +180,7 @@ async def _do_upload_logic(
             client, reply_to.chat.id, file_path, mime,
             caption, thumb_file_id, status_msg, start_time,
             force_document=force_document,
+            cancel_ref=cancel_ref,
         )
         await status_msg.edit_text("✅ Upload complete!")
 
@@ -344,11 +348,13 @@ async def cb_cancel(client: Client, callback_query: CallbackQuery):
     if user_id != target_id:
         return await callback_query.answer("Not your process!", show_alert=True)
 
-    task = ACTIVE_TASKS.get(user_id)
-    if not task:
+    task_info = ACTIVE_TASKS.get(user_id)
+    if not task_info:
         return await callback_query.answer("No active process to cancel.", show_alert=True)
 
-    task.cancel()
+    task, cancel_ref = task_info
+    cancel_ref[0] = True  # Signal yt-dlp/ffmpeg to abort
+    task.cancel()         # Signal asyncio to abort
     await callback_query.answer("Cancelling process…")
 
 

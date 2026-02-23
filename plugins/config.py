@@ -34,7 +34,7 @@ class Config:
     # ── File handling ─────────────────────────────────
     DOWNLOAD_LOCATION: str = "./DOWNLOADS"
     MAX_FILE_SIZE: int = 2_097_152_000          # ~2 GB (Pyrogram MTProto limit)
-    CHUNK_SIZE: int = int(os.environ.get("CHUNK_SIZE", 512)) * 1024  # KB → bytes
+    CHUNK_SIZE: int = int(os.environ.get("CHUNK_SIZE", 2048)) * 1024  # KB → bytes (Default: 2MB per chunk for faster HTTP processing)
 
     # ── Misc ──────────────────────────────────────────
     LOGGER = logging

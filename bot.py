@@ -61,6 +61,13 @@ if __name__ == "__main__":
         print("🌀 Capturing event loop...")
         flask_app.bot_loop = asyncio.get_running_loop()
 
+        # Add a temporary ping handler to verify bot activity
+        from pyrogram import filters
+        @bot_client.on_message(filters.command("ping") & filters.private)
+        async def ping_handler(client, message):
+             print(f"📥 Received /ping from {message.from_user.id}")
+             await message.reply_text("🏓 Pong! Bot is alive and well.")
+
         # Mark health check as ready — Koyeb now routes traffic here
         flask_app.is_ready = True
         print("🎊 BOT IS ALIVE 🎊 (health check → 200)")

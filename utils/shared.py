@@ -2,9 +2,11 @@ import asyncio
 from pyrogram import Client
 from plugins.config import Config
 
-# Initialize the Bot Client here so it can be safely imported by any module
-# without causing circular imports or re-running the entry-point script.
-plugins = dict(root="plugins")
+import os
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+plugins_path = os.path.join(project_root, "plugins")
+plugins = dict(root=plugins_path)
+
 bot_client = Client(
     Config.SESSION_NAME,
     bot_token=Config.BOT_TOKEN,

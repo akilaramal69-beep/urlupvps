@@ -1,6 +1,5 @@
 import os
 import asyncio
-import sys
 from flask import Flask, request, jsonify, send_from_directory
 
 # Serve the MiniApp directly from the new `web/` folder
@@ -88,9 +87,8 @@ def api_progress():
     from plugins.config import Config
     
     progress_data = Config.WEBAPP_PROGRESS.get(user_id)
-    # Debug log for checking state synchronization
-    print(f"[DEBUG] Progress request for {user_id}: SyncID={id(Config.WEBAPP_PROGRESS)}, Found={bool(progress_data)}")
-    sys.stdout.flush()
+    # Safe logging
+    Config.LOGGER.info(f"Progress request for {user_id}: SyncID={id(Config.WEBAPP_PROGRESS)}, Found={bool(progress_data)}")
     
     if progress_data:
         return jsonify(progress_data), 200

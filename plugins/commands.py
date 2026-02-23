@@ -5,7 +5,6 @@ import time
 import urllib.parse
 import mimetypes
 import aiohttp
-import sys
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from plugins.config import Config
@@ -165,8 +164,7 @@ async def _do_upload_logic(
     force_document: bool = False,
     format_id: str = None,
 ):
-    print(f"[UPLOADER] _do_upload_logic heartbeat 1/3 for {user_id}")
-    sys.stdout.flush()
+    Config.LOGGER.info(f"_do_upload_logic heartbeat 1/3 for {user_id}")
     # Heartbeat Step 2: Preparing status message
     Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Preparing Bot Context...",
@@ -188,14 +186,12 @@ async def _do_upload_logic(
         "total": "Unknown",
         "speed": "---"
     }
-    print(f"[UPLOADER] _do_upload_logic heartbeat 2/3 for {user_id}")
-    sys.stdout.flush()
+    Config.LOGGER.info(f"_do_upload_logic heartbeat 2/3 for {user_id}")
 
     start_time = [time.time()]
     file_path = None
     try:
-        print(f"[UPLOADER] calling download_url for {user_id}")
-        sys.stdout.flush()
+        Config.LOGGER.info(f"calling download_url for {user_id}")
         file_path, mime = await download_url(url, filename, status_msg, start_time, user_id, format_id=format_id, cancel_ref=cancel_ref)
         file_size = os.path.getsize(file_path)
 
@@ -682,8 +678,7 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
         "total": "Unknown",
         "speed": "---"
     }
-    print(f"[UPLOADER] Task queued for {chat_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
-    sys.stdout.flush()
+    Config.LOGGER.info(f"Task queued for {chat_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
     
     # We must quickly send an "Uploading..." stub to the user using the Pyrogram app
     status_msg = await bot_client.send_message(

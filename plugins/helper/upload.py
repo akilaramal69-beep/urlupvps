@@ -8,7 +8,6 @@ import shutil
 import urllib.parse
 import aiohttp
 import aiofiles
-import sys
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
@@ -324,8 +323,7 @@ async def download_ytdlp(
     out_dir = Config.DOWNLOAD_LOCATION
     os.makedirs(out_dir, exist_ok=True)
     
-    print(f"[UPLOADER] download_ytdlp started for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
-    sys.stdout.flush()
+    Config.LOGGER.info(f"download_ytdlp started for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
 
     # State update for WebApp
     Config.WEBAPP_PROGRESS[user_id] = {
@@ -888,6 +886,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
     start_time_ref[0] = time.time()
     last_edit = start_time_ref[0]
     downloaded = 0
+    eta = 0
 
     async with aiohttp.ClientSession(headers=headers) as session:
         async with session.get(
@@ -909,6 +908,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                     if now - last_edit >= PROGRESS_UPDATE_DELAY:
                         elapsed = now - start_time_ref[0]
                         speed = downloaded / elapsed if elapsed else 0
+                        eta = (total - downloaded) / speed if speed and total else 0
                         bar = progress_bar(downloaded, total)
                         text = (
                             "📥 **Downloading…**\n\n"
@@ -984,7 +984,7 @@ async def upload_file(
         )
         # Update global WebApp tracker
         percent = (current / total * 100) if total else 0
-        WEBAPP_PROGRESS[chat_id] = {
+        Config.WEBAPP_PROGRESS[chat_id] = {
             "action": "Uploading to Telegram...",
             "current": humanbytes(current),
             "total": humanbytes(total) if total else "Unknown",

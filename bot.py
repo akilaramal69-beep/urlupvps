@@ -4,6 +4,19 @@ import threading
 from plugins.config import Config
 from pyrogram import Client, idle
 
+# Global bot instance so Flask can push tasks to it
+plugins = dict(root="plugins")
+bot_client = Client(
+    Config.SESSION_NAME,
+    bot_token=Config.BOT_TOKEN,
+    api_id=Config.API_ID,
+    api_hash=Config.API_HASH,
+    plugins=plugins,
+    sleep_threshold=300,
+    workers=8,
+    upload_boost=True,
+    max_concurrent_transmissions=5,
+)
 
 def run_health_server():
     import app  # noqa: F401 – registers routes
@@ -50,25 +63,11 @@ if __name__ == "__main__":
     health_thread.start()
     print("🌐 Health server started on port 8080 (returning 503 until bot is ready)")
 
-    # ── Build bot ────────────────────────────────────────────────────────
-    plugins = dict(root="plugins")
-    bot = Client(
-        Config.SESSION_NAME,
-        bot_token=Config.BOT_TOKEN,
-        api_id=Config.API_ID,
-        api_hash=Config.API_HASH,
-        plugins=plugins,
-        sleep_threshold=300,
-        workers=8,
-        upload_boost=True,
-        max_concurrent_transmissions=5,
-    )
-
     # ── Lifecycle: start → mark healthy → idle → shutdown ────────────────
     async def main():
         from app import app as flask_app
 
-        await bot.start()
+        await bot_client.start()
         print("✅ Bot connected to Telegram")
 
         # Mark health check as ready — Koyeb now routes traffic here
@@ -83,8 +82,8 @@ if __name__ == "__main__":
         flask_app.is_ready = False
         flask_app.is_shutting_down = True
 
-        await bot.stop()
+        await bot_client.stop()
         print("👋 Bot stopped cleanly. Goodbye!")
 
-    # bot.run() uses Pyrogram's own event loop management
-    bot.run(main())
+    # bot_client.run() uses Pyrogram's own event loop management
+    bot_client.run(main())

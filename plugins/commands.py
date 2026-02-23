@@ -272,7 +272,7 @@ async def start_handler(client: Client, message: Message):
         return await message.reply_text("🚫 You are banned from using this bot.")
 
     from pyrogram.types import WebAppInfo
-    app_url = "https://permanent-coral-akila-519a0c52.koyeb.app" # The hosted URL of our Flask server
+    app_url = "https://swift-vilhelmina-akila-10dce4a8.koyeb.app" # The hosted URL of our Flask server
     
     buttons = []
     # Add the primary Mini App Launch Button
@@ -631,10 +631,10 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
     Called by Flask route `/api/download` to push a task directly into the bot queue.
     Because Flask handles the request synchronously, it fires this onto the main event loop.
     """
-    from bot import app as pyro_client
+    from bot import bot_client
     
     # We must quickly send an "Uploading..." stub to the user using the Pyrogram app
-    status_msg = await pyro_client.send_message(
+    status_msg = await bot_client.send_message(
         chat_id=chat_id,
         text=f"📥 **Web App Request Received:**\n`{url}`\n\n_Preparing download..._"
     )
@@ -649,7 +649,7 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
     # Fire and forget onto the active loop
     asyncio.create_task(
         do_upload(
-            pyro_client,
+            bot_client,
             status_msg,  # Use the status_msg itself as the "reply_to" context
             chat_id,
             url,

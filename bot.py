@@ -66,6 +66,9 @@ if __name__ == "__main__":
     # ── Lifecycle: start → mark healthy → idle → shutdown ────────────────
     async def main():
         from app import app as flask_app
+        
+        # Capture the active asyncio loop so Flask threads can dispatch tasks to it
+        flask_app.bot_loop = asyncio.get_running_loop()
 
         await bot_client.start()
         print("✅ Bot connected to Telegram")

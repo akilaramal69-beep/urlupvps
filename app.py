@@ -41,7 +41,9 @@ def api_formats():
     
     # Needs to spawn in loop since Flask is synchronous here
     try:
-        formats = asyncio.run(fetch_ytdlp_formats(url))
+        # We must push this coroutine onto the main Pyrogram loop instead of making a new one
+        future = asyncio.run_coroutine_threadsafe(fetch_ytdlp_formats(url), app.bot_loop)
+        formats = future.result(timeout=60) # Wait for the result
         return jsonify({"formats": formats}), 200
     except Exception as e:
         return {"error": str(e)}, 500
@@ -66,7 +68,7 @@ def api_download():
     
     # We must quickly queue this task onto Pyrogram's async loop
     try:
-         asyncio.run(trigger_webapp_download(chat_id, url, format_id, mode))
+         asyncio.run_coroutine_threadsafe(trigger_webapp_download(chat_id, url, format_id, mode), app.bot_loop)
          return jsonify({"status": "queued"}), 200
     except Exception as e:
          return {"error": str(e)}, 500

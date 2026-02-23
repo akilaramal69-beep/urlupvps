@@ -86,14 +86,13 @@ Upload files up to **2 GB** directly to Telegram from any direct URL.
 #  Build the Mode-selection keyboard
 # ─────────────────────────────────────────────────────────────────────────────
 
-def mode_keyboard(user_id: int, is_video: bool = False) -> InlineKeyboardMarkup:
-    buttons = [
-        InlineKeyboardButton("🎬 Media", callback_data=f"mode:{user_id}:media"),
-        InlineKeyboardButton("📄 Document", callback_data=f"mode:{user_id}:doc"),
-    ]
-    if is_video:
-        buttons.append(InlineKeyboardButton("🎵 Audio Only", callback_data=f"mode:{user_id}:audio"))
-    return InlineKeyboardMarkup([buttons])
+def mode_keyboard(user_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("🎬 Media", callback_data=f"mode:{user_id}:media"),
+            InlineKeyboardButton("📄 Document", callback_data=f"mode:{user_id}:doc"),
+        ]
+    ])
 
 
 def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
@@ -103,8 +102,8 @@ def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
     for i in range(0, len(formats), 2):
         row = []
         for f in formats[i:i+2]:
-            mb_size = f.get('filesize', 0) / (1024 * 1024)
-            size_str = f"{mb_size:.1f} MB" if mb_size > 0 else "Unknown Size"
+            size_val = f.get('filesize', 0)
+            size_str = humanbytes(size_val) if size_val > 0 else "Unknown Size"
             label = f"{f['resolution']} ({size_str})"
             row.append(InlineKeyboardButton(label, callback_data=f"qual:{user_id}:{f['format_id']}"))
         buttons.append(row)
@@ -113,16 +112,16 @@ def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(buttons)
 
 
-async def ask_mode(target_msg: Message, user_id: int, filename: str, is_video: bool = False):
+async def ask_mode(target_msg: Message, user_id: int, filename: str):
     """Edit or reply with the upload-mode selection prompt."""
     text = (
         f"📁 **File:** `{filename}`\n\n"
         "How should this file be uploaded?"
     )
     try:
-        await target_msg.edit_text(text, reply_markup=mode_keyboard(user_id, is_video=is_video))
+        await target_msg.edit_text(text, reply_markup=mode_keyboard(user_id))
     except Exception:
-        await target_msg.reply_text(text, reply_markup=mode_keyboard(user_id, is_video=is_video), quote=True)
+        await target_msg.reply_text(text, reply_markup=mode_keyboard(user_id), quote=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -136,13 +135,12 @@ async def do_upload(
     url: str,
     filename: str,
     force_document: bool = False,
-    extract_audio: bool = False,
     format_id: str = None,
 ):
     """Wrapper to run the actual upload logic as a cancellable task."""
     cancel_ref = [False]
     task = asyncio.create_task(_do_upload_logic(
-        client, reply_to, user_id, url, filename, cancel_ref, force_document, extract_audio, format_id
+        client, reply_to, user_id, url, filename, cancel_ref, force_document, format_id
     ))
     # Combine task and cancel_ref so we can trigger True upon cancel button press
     ACTIVE_TASKS[user_id] = (task, cancel_ref)
@@ -163,7 +161,6 @@ async def _do_upload_logic(
     filename: str,
     cancel_ref: list,
     force_document: bool = False,
-    extract_audio: bool = False,
     format_id: str = None,
 ):
     status_msg = await reply_to.reply_text(
@@ -173,15 +170,6 @@ async def _do_upload_logic(
     file_path = None
     try:
         file_path, mime = await download_url(url, filename, status_msg, start_time, user_id, format_id=format_id, cancel_ref=cancel_ref)
-        
-        if extract_audio:
-            from plugins.helper.upload import extract_audio_from_video
-            audio_path = await extract_audio_from_video(file_path, status_msg, cancel_ref=cancel_ref)
-            if not audio_path:
-                raise ValueError("Failed to extract audio from the video file.")
-            file_path = audio_path
-            mime = "audio/mpeg"
-        
         file_size = os.path.getsize(file_path)
 
         # ── User settings ──────────────────────────────────────────────────
@@ -268,19 +256,7 @@ async def resolve_rename(
 
     # Fallback/Direct loop: move straight to mode selection
     PENDING_MODE[user_id] = {"url": url, "filename": filename, "format_id": None}
-    
-    # Guess if the file is a video to show the audio extraction button
-    mime_type, _ = mimetypes.guess_type(filename)
-    if not mime_type and not is_ytdlp_url(url):
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.head(url, allow_redirects=True, timeout=5) as resp:
-                    mime_type = resp.headers.get("Content-Type", "").split(";")[0].strip()
-        except Exception:
-            pass
-
-    is_video = (mime_type and mime_type.startswith("video/")) or is_ytdlp_url(url)
-    await ask_mode(prompt_msg, user_id, filename, is_video=is_video)
+    await ask_mode(prompt_msg, user_id, filename)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -408,7 +384,7 @@ async def skip_rename_cb(client: Client, callback_query: CallbackQuery):
     )
 
 
-@Client.on_callback_query(filters.regex(r"^mode:(\d+):(media|doc|audio)$"))
+@Client.on_callback_query(filters.regex(r"^mode:(\d+):(media|doc)$"))
 async def mode_cb(client: Client, callback_query: CallbackQuery):
     user_id = callback_query.from_user.id
     parts = callback_query.data.split(":")
@@ -423,13 +399,7 @@ async def mode_cb(client: Client, callback_query: CallbackQuery):
         return await callback_query.answer("Already processed or expired.", show_alert=True)
 
     await callback_query.answer()
-    
-    if choice == "doc":
-        mode_label = "📄 Document"
-    elif choice == "audio":
-        mode_label = "🎵 Audio Only"
-    else:
-        mode_label = "🎬 Media"
+    mode_label = "📄 Document" if choice == "doc" else "🎬 Media"
         
     try:
         await callback_query.message.edit_text(
@@ -445,7 +415,6 @@ async def mode_cb(client: Client, callback_query: CallbackQuery):
         pending["url"],
         pending["filename"],
         force_document=(choice == "doc"),
-        extract_audio=(choice == "audio"),
         format_id=pending.get("format_id"),
     )
 

@@ -8,10 +8,12 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 
 | Feature | Details |
 |---|---|
+| 📱 Telegram Mini App | Modern web interface for link scanning, quality selection, and progress tracking |
 | 📤 Direct URL Upload | Send any direct download URL — bot downloads & uploads |
 | 📺 yt-dlp Integration | Download from YouTube, Instagram, TikTok, Twitter/X, Reddit, Facebook, Vimeo + 700 more |
 | ✏️ File Renaming | Bot asks for a new filename before every upload |
 | 🎬 Media / Document mode | Choose to send as streamable video or raw document |
+| 🎵 Audio Extraction | Extract high-quality audio tracks directly from video links |
 | 🎞️ Auto Thumbnail | ffmpeg auto-generates thumbnail from video frame |
 | ⏱️ Video Metadata | ffprobe extracts duration, width, height for proper Telegram video display |
 | 🌊 HLS / DASH streams | `.m3u8`, `.mpd`, `.ts` streamed via ffmpeg → saved as `.mp4` |
@@ -19,14 +21,14 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 | 🚀 Upload Boost | pyroblack `upload_boost=True` + 5 parallel MTProto connections |
 | 📝 Custom Captions | Per-user saved captions |
 | 🖼️ Permanent Thumbnails | Stored as Telegram `file_id` — survive restarts & redeployments |
-| 📊 Live Progress | Download & upload progress bars with speed and ETA |
+| 📊 Live Progress | Real-time progress bars in both Bot chat and Web Mini App |
 | 📢 Broadcast | Send messages to all users (admin) |
 | 🚫 Ban / Unban | User management (admin) |
 | ☁️ Koyeb Optimized | Startup validation, stdout logging, cookie env var, Docker ffmpeg |
 | 🛡️ Proxy Support | Bypass IP-based rate limits on Instagram/Pinterest |
 | 🍪 Cookie Auth | Use `COOKIES_DATA` env var or `cookies.txt` for authenticated downloads |
 | 🔄 Cobalt API Fallback | Auto-retries Instagram/Pinterest/TikTok via [cobalt](https://github.com/imputnet/cobalt) when yt-dlp fails — no cookies needed |
-| 🎯 Smart Format Selection | Best quality + ffmpeg merge when available; pre-merged fallback without it |
+| 🎯 Smart Format Selection | Precise maximum quality format harvesting from yt-dlp metadata |
 
 ---
 
@@ -94,8 +96,9 @@ Copy `.env.example` to `.env` and fill in:
 |---|---|---|
 | `COOKIES_DATA` | _(none)_ | Paste full `cookies.txt` content here — bot auto-converts `\n` to real newlines on startup |
 | `PROXY` | _(none)_ | Proxy URL: `http://user:pass@host:port` or `socks5://...` |
-| `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary — pre-set in Docker image, auto-detected otherwise |
-| `COBALT_API_URL` | `https://permanent-coral-akila-519a0c52.koyeb.app` | Cobalt API endpoint for Instagram/Pinterest fallback |
+| `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary (Docker-ready) |
+| `COBALT_API_URL` | `https://permanent-coral-akila-5...` | Cobalt API endpoint for fallback |
+| `ALLOW_BOT_URL_UPLOAD` | `True` | Set to `False` to force users to use the Mini App interface |
 
 ---
 
@@ -164,25 +167,30 @@ User sends URL
 
 ```
 telegramlinkuploader/
-├── bot.py                  # Entrypoint: Pyrogram client + Flask health thread
-├── app.py                  # Flask health server (port 8080)
+├── bot.py                  # Entrypoint: Initializer & Lifecycle Manager
+├── app.py                  # Flask Web Controller & Mini App API
 ├── requirements.txt
 ├── Dockerfile
 ├── .env.example
+├── utils/
+│   └── shared.py           # Unified State Singleton (Client & Progress)
+├── web/                    # Mini App Frontend Assets (HTML/CSS/JS)
 └── plugins/
-    ├── config.py           # All config from environment variables
-    ├── commands.py         # User commands, rename flow, mode selection
-    ├── admin.py            # Admin commands (broadcast, ban, status)
+    ├── config.py           # Environment Variable Management
+    ├── commands.py         # Bot Handlers & WebApp Bridge Logic
+    ├── admin.py            # Admin Dashboard (Broadcast, Stats)
     └── helper/
-        ├── upload.py       # Download (aiohttp/yt-dlp/ffmpeg) + upload logic
-        └── database.py     # MongoDB async helper (motor)
+        ├── upload.py       # Core Execution Engine (yt-dlp/ffmpeg/aiohttp)
+        └── database.py     # MongoDB Persistence Layer
 ```
 
 ---
 
 ## 📝 Notes
 
-- **Dual-engine downloads**: yt-dlp is tried first; if it fails for Instagram/Pinterest/TikTok/Twitter, the bot auto-retries via the cobalt API (no cookies required).
+- **Unified State**: The bot and web app share a single runtime state via `utils/shared.py`, ensuring a 0% progress lag and preventing "split-brain" issues.
+- **Dynamic UX**: The Mini App automatically deep-links back to the bot chat upon completion for a seamless download flow.
+- **Dual-engine downloads**: yt-dlp is tried first; if it fails, the bot auto-retries via the cobalt API.
 - **Startup validation**: The bot checks for required env vars (`BOT_TOKEN`, `API_ID`, `API_HASH`) and exits with a clear error if any are missing.
 - **2 GB limit** via Pyrogram's MTProto API. The standard HTTP Bot API caps at 50 MB.
 - **4 GB uploads** (Telegram Premium) require a `SESSION_STRING` of a premium account.

@@ -5,11 +5,96 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>URL Uploader Mini App</title>
-    <!-- Telegram WebApp JS Script -->
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="stylesheet" href="style.css">
-    <!-- Google Fonts for modern typography -->
+    <!-- Preload fonts to avoid layout shift -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap"
+        as="style">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Inline Critical CSS for instant rendering -->
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #1a1a2e);
+            --text-color: var(--tg-theme-text-color, #ffffff);
+            --hint-color: var(--tg-theme-hint-color, #a1a1aa);
+            --button-color: var(--tg-theme-button-color, #4facfe);
+            --button-text: var(--tg-theme-button-text-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #16213e);
+            --accent: #00f2fe;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 16px;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .hero-brand {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+
+        .brand-img {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid var(--button-color);
+            box-shadow: 0 0 20px rgba(79, 172, 254, 0.5);
+        }
+
+        .hero-header {
+            text-align: center;
+        }
+
+        .hero-header h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .content-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+
+    <!-- Defer non-critical CSS/JS -->
+    <link rel="stylesheet" href="style.css" media="print" onload="this.media='all'">
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+    <script src="https://sad.adsgram.ai/js/sad.min.js" defer></script>
 </head>
 
 <body>
@@ -17,7 +102,8 @@
         <!-- Header -->
         <header class="hero-header">
             <div class="hero-brand">
-                <img src="https://i.ibb.co/MDFKzths/1771839322892.jpg" alt="Logo" class="brand-img">
+                <img src="https://i.ibb.co/MDFKzths/1771839322892.jpg" alt="Logo" class="brand-img" fetchpriority="high"
+                    loading="eager">
             </div>
             <h1>Cloud Uploader</h1>
             <p>Paste a media link below to beam it directly to your chat instantly.</p>

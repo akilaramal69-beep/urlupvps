@@ -25,6 +25,20 @@ const progressSpeed = document.getElementById('progressSpeed');
 const openTgBtn = document.getElementById('openTgBtn');
 const filenameInput = document.getElementById('filenameInput');
 
+// ── Adsgram SDK Initialization ──────────────────────────────────────────────
+let adController = null;
+try {
+    // We delay initialization slightly to ensure SDK is loaded via defer
+    window.addEventListener('load', () => {
+        if (window.Adsgram) {
+            adController = window.Adsgram.init({ blockId: "int-23574" });
+            console.log("Adsgram initialized.");
+        }
+    });
+} catch (e) {
+    console.error("Adsgram init error:", e);
+}
+
 // State Variables
 let selectedFormat = null;
 let selectedMode = 'media';
@@ -166,6 +180,23 @@ finalDownloadBtn.addEventListener('click', async () => {
     const user = tg.initDataUnsafe?.user;
     const userId = user ? user.id : 0;
 
+    // Show Adsgram Interstitial before final download
+    if (adController) {
+        adController.show().then((result) => {
+            console.log("Ad finished:", result);
+            startFinalDownload(url, userId);
+        }).catch((err) => {
+            console.warn("Ad error/skip:", err);
+            startFinalDownload(url, userId); // Proceed anyway
+        });
+    } else {
+        startFinalDownload(url, userId);
+    }
+});
+
+async function startFinalDownload(url, userId) {
+    if (!url) return;
+
     finalDownloadBtn.innerText = "⏳ Submitting...";
     finalDownloadBtn.disabled = true;
 
@@ -202,7 +233,7 @@ finalDownloadBtn.addEventListener('click', async () => {
         finalDownloadBtn.innerText = "🚀 Beam to Chat";
         finalDownloadBtn.disabled = false;
     }
-});
+}
 
 // ── Step 5: Live Progress Polling ──
 function startProgressPolling(userId) {

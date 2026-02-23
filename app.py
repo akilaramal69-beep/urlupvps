@@ -27,6 +27,13 @@ def serve_static(path):
     return send_from_directory("web", path)
 
 
+@app.route('/api/config', methods=['GET'])
+def api_config():
+    """Return public configuration values to the frontend."""
+    return jsonify({
+        "adsgram_block_id": Config.ADSGRAM_BLOCK_ID
+    }), 200
+
 @app.route("/api/formats", methods=["POST"])
 def api_formats():
     """Endpoint for MiniApp to extract video qualities without uploading."""

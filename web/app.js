@@ -25,19 +25,24 @@ const progressSpeed = document.getElementById('progressSpeed');
 const openTgBtn = document.getElementById('openTgBtn');
 const filenameInput = document.getElementById('filenameInput');
 
+
 // ── Adsgram SDK Initialization ──────────────────────────────────────────────
 let adController = null;
-try {
-    // We delay initialization slightly to ensure SDK is loaded via defer
-    window.addEventListener('load', () => {
+async function initAds() {
+    try {
+        const resp = await fetch('/api/config');
+        const config = await resp.json();
+        const blockId = config.adsgram_block_id || "int-23574";
+
         if (window.Adsgram) {
-            adController = window.Adsgram.init({ blockId: "int-23574" });
-            console.log("Adsgram initialized.");
+            adController = window.Adsgram.init({ blockId: blockId });
+            console.log("Adsgram initialized with:", blockId);
         }
-    });
-} catch (e) {
-    console.error("Adsgram init error:", e);
+    } catch (e) {
+        console.error("Config/Adsgram fetch error:", e);
+    }
 }
+initAds();
 
 // State Variables
 let selectedFormat = null;

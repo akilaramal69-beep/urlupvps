@@ -614,8 +614,8 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
     scaled to max width 320 px, saved as JPEG.  Returns the path or None on failure.
     """
     thumb_path = os.path.join(Config.DOWNLOAD_LOCATION, f"thumb_auto_{chat_id}.jpg")
-    # Pick a timestamp: 1 second in to ensure instantaneous extraction without parsing deep into heavy video indexes
-    seek = 1
+    # Pick a timestamp: 0 seconds (first frame) to avoid any seeking overhead and instantly grab the screen
+    seek = 0
     try:
         proc = await asyncio.create_subprocess_exec(
             _get_ffmpeg_bin(),
@@ -918,7 +918,13 @@ async def upload_file(
         except Exception:
             thumb_local = None
 
-    # (Auto-generation previously removed per user request: deferring to Telegram's native server-side thumbnailer)
+    if not thumb_local and is_video:
+        # No custom thumb → auto-generate from video frame quickly at 0s mark
+        try:
+            await progress_msg.edit_text("🖼️ Generating fast thumbnail…", reply_markup=cancel_button(chat_id))
+        except Exception:
+            pass
+        thumb_local = await generate_video_thumbnail(file_path, chat_id, meta["duration"])
 
     # ── 3. Build kwargs (chat_id and file passed as positional args) ───────────
     kwargs = dict(

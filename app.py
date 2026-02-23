@@ -87,6 +87,9 @@ def api_progress():
     from plugins.helper.upload import WEBAPP_PROGRESS
     
     progress_data = WEBAPP_PROGRESS.get(user_id)
+    # Debug log for checking state synchronization
+    print(f"[DEBUG] Progress request for {user_id}: Found={bool(progress_data)}")
+    
     if progress_data:
         return jsonify(progress_data), 200
     else:

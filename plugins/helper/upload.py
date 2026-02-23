@@ -13,7 +13,7 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
 from plugins.config import Config
 
-PROGRESS_UPDATE_DELAY = 5  # seconds between progress edits
+PROGRESS_UPDATE_DELAY = 1  # seconds between progress edits
 
 # Global dictionary used by the Flask Mini App to read live progress percentages
 WEBAPP_PROGRESS: dict[int, dict] = {}

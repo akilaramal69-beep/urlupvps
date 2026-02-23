@@ -640,6 +640,16 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
     Because Flask handles the request synchronously, it fires this onto the main event loop.
     """
     from bot import bot_client
+    from plugins.helper.upload import WEBAPP_PROGRESS
+    
+    # Initialize progress entry immediately so UI doesn't show "idle"
+    WEBAPP_PROGRESS[chat_id] = {
+        "action": "Initializing download...",
+        "percentage": 1,
+        "current": "0 B",
+        "total": "Unknown",
+        "speed": "---"
+    }
     
     # We must quickly send an "Uploading..." stub to the user using the Pyrogram app
     status_msg = await bot_client.send_message(

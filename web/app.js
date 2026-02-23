@@ -219,8 +219,16 @@ function startProgressPolling(userId) {
 
             // Update DOM
             progressAction.style.color = "var(--button-color)";
-            progressAction.innerText = data.action;
-            progressPercent.innerText = `${data.percentage}%`;
+
+            // If at low percentage and just initializing, show Preparing
+            let actionText = data.action;
+            if (data.percentage < 5 && actionText.toLowerCase().includes("initializing")) {
+                actionText = "🚀 Preparing Download...";
+            }
+            progressAction.innerText = actionText;
+
+            const displayPct = parseFloat(data.percentage).toFixed(1);
+            progressPercent.innerText = `${displayPct}%`;
             progressFill.style.width = `${data.percentage}%`;
 
             if (data.current) {

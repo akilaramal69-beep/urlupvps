@@ -84,9 +84,9 @@ def api_progress():
         return {"error": "Invalid user_id."}, 400
 
     user_id = int(user_id_str)
-    from plugins.helper.upload import WEBAPP_PROGRESS
+    from plugins.config import Config
     
-    progress_data = WEBAPP_PROGRESS.get(user_id)
+    progress_data = Config.WEBAPP_PROGRESS.get(user_id)
     # Debug log for checking state synchronization
     print(f"[DEBUG] Progress request for {user_id}: Found={bool(progress_data)}")
     

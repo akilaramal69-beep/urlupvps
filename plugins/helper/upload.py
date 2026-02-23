@@ -16,7 +16,8 @@ from plugins.config import Config
 PROGRESS_UPDATE_DELAY = 1  # seconds between progress edits
 
 # Global dictionary used by the Flask Mini App to read live progress percentages
-WEBAPP_PROGRESS: dict[int, dict] = {}
+# Replaced by Config.WEBAPP_PROGRESS for thread-safe singleton access
+
 
 
 def _get_ffmpeg_bin() -> str:
@@ -323,7 +324,7 @@ async def download_ytdlp(
     os.makedirs(out_dir, exist_ok=True)
     
     # State update for WebApp
-    WEBAPP_PROGRESS[user_id] = {
+    Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Analyzing Media URL...",
         "percentage": 5,
         "current": "0 B",
@@ -359,7 +360,7 @@ async def download_ytdlp(
             )
             # Update global WebApp tracker
             percent = (done / total * 100) if total else 0
-            WEBAPP_PROGRESS[user_id] = {
+            Config.WEBAPP_PROGRESS[user_id] = {
                 "action": "Downloading Media...",
                 "current": humanbytes(done),
                 "total": humanbytes(total) if total else "Unknown",
@@ -492,7 +493,7 @@ async def download_cobalt(
         )
         
         # Initial state for WebApp
-        WEBAPP_PROGRESS[user_id] = {
+        Config.WEBAPP_PROGRESS[user_id] = {
             "action": "Requesting Extraction Server...",
             "percentage": 5,
             "current": "0 B",
@@ -546,7 +547,7 @@ async def download_cobalt(
             await _safe_edit(progress_msg, "📥 **Extracting Media…** ⚙️", reply_markup=cancel_button(user_id))
             
             # Transition state for WebApp
-            WEBAPP_PROGRESS[user_id] = {
+            Config.WEBAPP_PROGRESS[user_id] = {
                 "action": "Starting Download...",
                 "percentage": 10,
                 "current": "0 B",
@@ -584,7 +585,7 @@ async def download_cobalt(
                             )
                             # Update global WebApp tracker
                             percent = (downloaded / total * 100) if total else 0
-                            WEBAPP_PROGRESS[user_id] = {
+                            Config.WEBAPP_PROGRESS[user_id] = {
                                 "action": "Downloading...",
                                 "current": humanbytes(downloaded),
                                 "total": humanbytes(total) if total else "Unknown",
@@ -602,11 +603,15 @@ async def download_cobalt(
 
 
 def humanbytes(size: int) -> str:
+    if size is None or size < 0:
+        return "Unknown"
     if not size:
         return "0 B"
     for unit in ["B", "KB", "MB", "GB", "TB"]:
         if size < 1024:
-            return f"{size:.2f} {unit}" if unit != "B" else f"{int(size)} B"
+            if unit in ["B", "KB"]:
+                return f"{int(size)} {unit}"
+            return f"{size:.2f} {unit}"
         size /= 1024
     return f"{size:.2f} PB"
 
@@ -743,7 +748,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
             elapsed = now - start_time_ref[0]
             # Since HLS streaming size is unknown, we fake a pulsing progress bar in the UI
             pulsing_pct = min(((elapsed % 10) / 10) * 100, 99.9)
-            WEBAPP_PROGRESS[user_id] = {
+            Config.WEBAPP_PROGRESS[user_id] = {
                 "action": "Weaving Stream together... 🧵",
                 "current": time_formatter(elapsed),
                 "total": "Unknown",
@@ -828,7 +833,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                 raise  # re-raise yt-dlp error for non-cobalt URLs
 
     # Transition state for WebApp
-    WEBAPP_PROGRESS[user_id] = {
+    Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Identifying Resource...",
         "percentage": 5,
         "current": "0 B",
@@ -847,7 +852,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             total = int(total_str) if total_str.isdigit() else 0
 
     # Transition state for WebApp
-    WEBAPP_PROGRESS[user_id] = {
+    Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Starting Stream Download...",
         "percentage": 10,
         "current": "0 B",
@@ -911,7 +916,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                         )
                         # Update global WebApp tracker
                         percent = (downloaded / total * 100) if total else 0
-                        WEBAPP_PROGRESS[user_id] = {
+                        Config.WEBAPP_PROGRESS[user_id] = {
                             "action": "Downloading...",
                             "current": humanbytes(downloaded),
                             "total": humanbytes(total) if total else "Unknown",

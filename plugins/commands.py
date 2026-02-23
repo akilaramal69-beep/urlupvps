@@ -190,8 +190,7 @@ async def _do_upload_logic(
         await status_msg.edit_text("✅ Upload complete!")
         
         # Signal the WebApp that the file is ready in chat
-        from plugins.helper.upload import WEBAPP_PROGRESS
-        WEBAPP_PROGRESS[user_id] = {
+        Config.WEBAPP_PROGRESS[user_id] = {
             "action": "Complete",
             "percentage": 100,
             "url": "tg://resolve?domain=linktotelebot" 
@@ -221,16 +220,14 @@ async def _do_upload_logic(
             pass
     except ValueError as e:
         await status_msg.edit_text(f"❌ {e}")
-        from plugins.helper.upload import WEBAPP_PROGRESS
-        WEBAPP_PROGRESS[user_id] = {
+        Config.WEBAPP_PROGRESS[user_id] = {
             "action": f"Error: {e}",
             "percentage": 0
         }
     except Exception as e:
         Config.LOGGER.exception("Upload error")
         await status_msg.edit_text(f"❌ Error: `{e}`")
-        from plugins.helper.upload import WEBAPP_PROGRESS
-        WEBAPP_PROGRESS[user_id] = {
+        Config.WEBAPP_PROGRESS[user_id] = {
             "action": f"Error: {e}",
             "percentage": 0
         }
@@ -650,10 +647,9 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
     Because Flask handles the request synchronously, it fires this onto the main event loop.
     """
     from bot import bot_client
-    from plugins.helper.upload import WEBAPP_PROGRESS
     
     # Initialize progress entry immediately so UI doesn't show "idle"
-    WEBAPP_PROGRESS[chat_id] = {
+    Config.WEBAPP_PROGRESS[chat_id] = {
         "action": "Initializing download...",
         "percentage": 1,
         "current": "0 B",

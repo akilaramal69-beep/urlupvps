@@ -206,7 +206,19 @@ function startProgressPolling(userId) {
 
             if (data.action === "idle") return; // Not started yet
 
+            // Check for error state from backend
+            if (data.action.startsWith("Error:")) {
+                clearInterval(pollInterval);
+                progressAction.innerText = data.action;
+                progressAction.style.color = "var(--danger)";
+                progressPercent.innerText = "❌";
+                progressFill.style.background = "var(--danger)";
+                tg.HapticFeedback.notificationOccurred('error');
+                return;
+            }
+
             // Update DOM
+            progressAction.style.color = "var(--button-color)";
             progressAction.innerText = data.action;
             progressPercent.innerText = `${data.percentage}%`;
             progressFill.style.width = `${data.percentage}%`;

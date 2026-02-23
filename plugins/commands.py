@@ -221,9 +221,19 @@ async def _do_upload_logic(
             pass
     except ValueError as e:
         await status_msg.edit_text(f"❌ {e}")
+        from plugins.helper.upload import WEBAPP_PROGRESS
+        WEBAPP_PROGRESS[user_id] = {
+            "action": f"Error: {e}",
+            "percentage": 0
+        }
     except Exception as e:
         Config.LOGGER.exception("Upload error")
         await status_msg.edit_text(f"❌ Error: `{e}`")
+        from plugins.helper.upload import WEBAPP_PROGRESS
+        WEBAPP_PROGRESS[user_id] = {
+            "action": f"Error: {e}",
+            "percentage": 0
+        }
     finally:
         if file_path and os.path.exists(file_path):
             try:

@@ -321,6 +321,15 @@ async def download_ytdlp(
 
     out_dir = Config.DOWNLOAD_LOCATION
     os.makedirs(out_dir, exist_ok=True)
+    
+    # State update for WebApp
+    WEBAPP_PROGRESS[user_id] = {
+        "action": "Analyzing Media URL...",
+        "percentage": 5,
+        "current": "0 B",
+        "total": "Fetching size...",
+        "speed": "---"
+    }
 
     # Build a safe output stem from the user-chosen filename
     # Shorten to 80 chars to avoid OS length limits (e.g. for long Facebook titles)
@@ -335,7 +344,7 @@ async def download_ytdlp(
         if d["status"] == "downloading" and now - last_edit[0] >= PROGRESS_UPDATE_DELAY:
             last_edit[0] = now
             done = d.get("downloaded_bytes", 0)
-            total = d.get("total_bytes") or d.get("total_bytes_estimate", 0)
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or d.get("filesize") or d.get("filesize_approx", 0)
             speed = d.get("speed") or 0
             eta = d.get("eta") or 0
             bar = progress_bar(done, total) if total else "░" * 12
@@ -355,7 +364,7 @@ async def download_ytdlp(
                 "current": humanbytes(done),
                 "total": humanbytes(total) if total else "Unknown",
                 "speed": f"{humanbytes(speed)}/s" if speed else "",
-                "percentage": round(percent, 1)
+                "percentage": max(1, round(percent, 1))
             }
             asyncio.run_coroutine_threadsafe(
                 _safe_edit(progress_msg, text, reply_markup=cancel_button(user_id)),
@@ -481,6 +490,15 @@ async def download_cobalt(
             "📥 **Initializing Download…** ⏳\n_Please wait while we prepare your file..._",
             reply_markup=cancel_button(user_id)
         )
+        
+        # Initial state for WebApp
+        WEBAPP_PROGRESS[user_id] = {
+            "action": "Requesting Extraction Server...",
+            "percentage": 5,
+            "current": "0 B",
+            "total": "Unknown",
+            "speed": "---"
+        }
 
         async with aiohttp.ClientSession() as session:
             # Step 1: Ask cobalt for the download URL
@@ -526,6 +544,15 @@ async def download_cobalt(
 
             # Step 2: Download the actual file
             await _safe_edit(progress_msg, "📥 **Extracting Media…** ⚙️", reply_markup=cancel_button(user_id))
+            
+            # Transition state for WebApp
+            WEBAPP_PROGRESS[user_id] = {
+                "action": "Starting Download...",
+                "percentage": 10,
+                "current": "0 B",
+                "total": "Fetching...",
+                "speed": "Waiting"
+            }
 
             async with session.get(
                 download_url_str,
@@ -800,6 +827,15 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             else:
                 raise  # re-raise yt-dlp error for non-cobalt URLs
 
+    # Transition state for WebApp
+    WEBAPP_PROGRESS[user_id] = {
+        "action": "Identifying Resource...",
+        "percentage": 5,
+        "current": "0 B",
+        "total": "Checking...",
+        "speed": "---"
+    }
+
     # ── Probe the URL to detect content type ─────────────────────────────────
     async with aiohttp.ClientSession(headers=headers) as probe_session:
         async with probe_session.head(
@@ -809,6 +845,15 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             mime = head.headers.get("Content-Type", "").split(";")[0].strip()
             total_str = head.headers.get("Content-Length", "0")
             total = int(total_str) if total_str.isdigit() else 0
+
+    # Transition state for WebApp
+    WEBAPP_PROGRESS[user_id] = {
+        "action": "Starting Stream Download...",
+        "percentage": 10,
+        "current": "0 B",
+        "total": humanbytes(total) if total else "Unknown",
+        "speed": "---"
+    }
 
     # ── Route HLS / DASH / TS streams through ffmpeg ──────────────────────────
     if needs_ffmpeg_download(url, mime):

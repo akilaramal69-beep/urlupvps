@@ -28,6 +28,8 @@ Upload files up to **2 GB** to Telegram from any URL — including Instagram, Ti
 | 🛡️ Proxy Support | Bypass IP-based rate limits on Instagram/Pinterest |
 | 🍪 Cookie Auth | Use `COOKIES_DATA` env var or `cookies.txt` for authenticated downloads |
 | 🔄 Cobalt API Fallback | Auto-retries Instagram/Pinterest/TikTok via [cobalt](https://github.com/imputnet/cobalt) when yt-dlp fails — no cookies needed |
+| 💰 Monetization | Native Adsgram integration (Interstitial/Rewarded ads) for the Mini App |
+| ⚡ Speed Optimized | Critical CSS inlining, script deferring, and font preloading for instant Mini App startup |
 | 🎯 Smart Format Selection | Precise maximum quality format harvesting from yt-dlp metadata |
 
 ---
@@ -99,6 +101,7 @@ Copy `.env.example` to `.env` and fill in:
 | `FFMPEG_PATH` | `/usr/bin/ffmpeg` | Path to ffmpeg binary (Docker-ready) |
 | `COBALT_API_URL` | `https://permanent-coral-akila-5...` | Cobalt API endpoint for fallback |
 | `ALLOW_BOT_URL_UPLOAD` | `True` | Set to `False` to force users to use the Mini App interface |
+| `ADSGRAM_BLOCK_ID` | `int-23574` | Customizable Adsgram Block ID for Mini App monetization |
 
 ---
 
@@ -163,6 +166,18 @@ User sends URL
 
 ---
 
+## 💰 Monetization (Adsgram)
+
+The Mini App is integrated with [Adsgram](https://adsgram.ai) to display interstitial video ads before files are queued, allowing you to easily monetize your bot's web traffic.
+
+To configure your own ad revenue stream:
+1. Create an account on Adsgram and generate a new **Interstitial** Block.
+2. Copy your unique Block ID (e.g., `int-98765`).
+3. Set the `ADSGRAM_BLOCK_ID` environment variable in Koyeb (or your `.env` file) to your new Block ID.
+4. Restart the bot. The Mini App will automatically begin using your block ID to serve ads!
+
+---
+
 ## 📁 Project Structure
 
 ```
@@ -188,8 +203,9 @@ telegramlinkuploader/
 
 ## 📝 Notes
 
+- **Monetized UX**: Integrated Adsgram SDK shows ads before file queueing, allowing for sustainable bot operation.
+- **Fast Startup**: Optimized frontend delivery with inlined styles and deferred JS, ensuring the Mini App opens in < 2 seconds.
 - **Unified State**: The bot and web app share a single runtime state via `utils/shared.py`, ensuring a 0% progress lag and preventing "split-brain" issues.
-- **Dynamic UX**: The Mini App automatically deep-links back to the bot chat upon completion for a seamless download flow.
 - **Dual-engine downloads**: yt-dlp is tried first; if it fails, the bot auto-retries via the cobalt API.
 - **Startup validation**: The bot checks for required env vars (`BOT_TOKEN`, `API_ID`, `API_HASH`) and exits with a clear error if any are missing.
 - **2 GB limit** via Pyrogram's MTProto API. The standard HTTP Bot API caps at 50 MB.

@@ -72,6 +72,25 @@ def api_download():
          return jsonify({"status": "queued"}), 200
     except Exception as e:
          return {"error": str(e)}, 500
+
+@app.route("/api/progress", methods=["GET"])
+def api_progress():
+    """Endpoint for MiniApp to poll live download/upload progress."""
+    if not app.is_ready:
+        return {"error": "Bot is not ready"}, 503
+
+    user_id_str = request.args.get("user_id")
+    if not user_id_str or not user_id_str.isdigit():
+        return {"error": "Invalid user_id."}, 400
+
+    user_id = int(user_id_str)
+    from plugins.helper.upload import WEBAPP_PROGRESS
+    
+    progress_data = WEBAPP_PROGRESS.get(user_id)
+    if progress_data:
+        return jsonify(progress_data), 200
+    else:
+        return jsonify({"action": "idle", "percentage": 0}), 200
 @app.route("/health")
 def health():
     if app.is_shutting_down:

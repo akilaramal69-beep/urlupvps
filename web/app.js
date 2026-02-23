@@ -16,8 +16,13 @@ const modeSection = document.getElementById('modeSection');
 const modeBtns = document.querySelectorAll('.mode-btn');
 const finalDownloadBtn = document.getElementById('finalDownloadBtn');
 
-const successNotice = document.getElementById('successNotice');
-const closeAppBtn = document.getElementById('closeAppBtn');
+const progressSection = document.getElementById('progressSection');
+const progressAction = document.getElementById('progressAction');
+const progressPercent = document.getElementById('progressPercent');
+const progressFill = document.getElementById('progressFill');
+const progressBytes = document.getElementById('progressBytes');
+const progressSpeed = document.getElementById('progressSpeed');
+const openTgBtn = document.getElementById('openTgBtn');
 
 // State Variables
 let selectedFormat = null;
@@ -171,14 +176,17 @@ finalDownloadBtn.addEventListener('click', async () => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Failed to submit task.");
 
-        // Show Success UI
+        // Show Live Progress UI
         urlForm.classList.add('hidden');
         qualitySection.classList.add('hidden');
         modeSection.classList.add('hidden');
-        successNotice.classList.remove('hidden');
+        progressSection.classList.remove('hidden');
 
         // Notify Telegram we're done (triggers haptic feedback)
         tg.HapticFeedback.notificationOccurred('success');
+
+        // Start polling loop
+        startProgressPolling(userId);
 
     } catch (err) {
         alert("Error: " + err.message);
@@ -187,7 +195,44 @@ finalDownloadBtn.addEventListener('click', async () => {
     }
 });
 
-// Close WebApp
-closeAppBtn.addEventListener('click', () => {
-    tg.close();
-});
+// ── Step 5: Live Progress Polling ──
+function startProgressPolling(userId) {
+    const pollInterval = setInterval(async () => {
+        try {
+            const resp = await fetch(`/api/progress?user_id=${userId}`);
+            if (!resp.ok) return;
+
+            const data = await resp.json();
+
+            if (data.action === "idle") return; // Not started yet
+
+            // Update DOM
+            progressAction.innerText = data.action;
+            progressPercent.innerText = `${data.percentage}%`;
+            progressFill.style.width = `${data.percentage}%`;
+
+            if (data.current) {
+                progressBytes.innerText = `${data.current} / ${data.total}`;
+            }
+            if (data.speed) {
+                progressSpeed.innerText = data.speed;
+            }
+
+            // Check for completion
+            if (data.action === "Complete" || data.percentage >= 100) {
+                clearInterval(pollInterval);
+                progressAction.innerText = "Processing Complete! ✅";
+                openTgBtn.classList.remove('hidden');
+
+                // Clicking "Get Processed File" securely deep-links back into the Telegram bot chat
+                openTgBtn.addEventListener('click', () => {
+                    tg.openTelegramLink(data.url || "tg://resolve?domain=linktotelebot");
+                });
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+
+        } catch (e) {
+            console.error("Polling error", e);
+        }
+    }, 1500); // 1.5 second UI updates
+}

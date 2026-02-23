@@ -57,11 +57,26 @@
                 <button id="finalDownloadBtn" class="primary-btn pulse">🚀 Beam to Chat</button>
             </div>
 
-            <div id="successNotice" class="success-notice hidden">
-                <div class="check-icon">✅</div>
-                <h3>Request Sent!</h3>
-                <p>You can safely close this window. Your file will arrive in the chat momentarily.</p>
-                <button id="closeAppBtn" class="secondary-btn">Close Application</button>
+            <!-- Live Progress Tracking -->
+            <div id="progressSection" class="progress-section hidden">
+                <div class="progress-header">
+                    <h3 id="progressAction">Initializing...</h3>
+                    <span id="progressPercent">0%</span>
+                </div>
+
+                <div class="progress-track">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+
+                <div class="progress-details">
+                    <span id="progressBytes">0 MB / 0 MB</span>
+                    <span id="progressSpeed">--/s</span>
+                </div>
+
+                <!-- Appears only when download is 100% complete -->
+                <button id="openTgBtn" class="primary-btn pulse hidden" style="margin-top:20px;">
+                    ✨ Get Processed File ✨
+                </button>
             </div>
         </main>
 

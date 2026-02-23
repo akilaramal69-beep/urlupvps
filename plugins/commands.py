@@ -188,6 +188,14 @@ async def _do_upload_logic(
             cancel_ref=cancel_ref,
         )
         await status_msg.edit_text("✅ Upload complete!")
+        
+        # Signal the WebApp that the file is ready in chat
+        from plugins.helper.upload import WEBAPP_PROGRESS
+        WEBAPP_PROGRESS[user_id] = {
+            "action": "Complete",
+            "percentage": 100,
+            "url": "tg://resolve?domain=linktotelebot" 
+        }
 
         # ── Log ────────────────────────────────────────────────────────────
         if Config.LOG_CHANNEL:

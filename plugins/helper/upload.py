@@ -11,8 +11,12 @@ import aiofiles
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
+from plugins.config import Config
 
 PROGRESS_UPDATE_DELAY = 5  # seconds between progress edits
+
+# Global dictionary used by the Flask Mini App to read live progress percentages
+WEBAPP_PROGRESS: dict[int, dict] = {}
 
 
 def _get_ffmpeg_bin() -> str:
@@ -542,6 +546,15 @@ async def download_cobalt(
                                 + (f" / {humanbytes(total)}" if total else "")
                                 + (f"\n**Speed:** {humanbytes(speed)}/s" if speed else "")
                             )
+                            # Update global WebApp tracker
+                            percent = (downloaded / total * 100) if total else 0
+                            WEBAPP_PROGRESS[user_id] = {
+                                "action": "Downloading...",
+                                "current": humanbytes(downloaded),
+                                "total": humanbytes(total) if total else "Unknown",
+                                "speed": f"{humanbytes(speed)}/s" if speed else "",
+                                "percentage": round(percent, 1)
+                            }
                             await _safe_edit(progress_msg, text, reply_markup=cancel_button(user_id))
                             last_edit = now
 
@@ -824,7 +837,6 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                     if now - last_edit >= PROGRESS_UPDATE_DELAY:
                         elapsed = now - start_time_ref[0]
                         speed = downloaded / elapsed if elapsed else 0
-                        eta = (total - downloaded) / speed if speed and total else 0
                         bar = progress_bar(downloaded, total)
                         text = (
                             "📥 **Downloading…**\n\n"
@@ -834,6 +846,15 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                             + f"\n**Speed:** {humanbytes(speed)}/s\n"
                             f"**ETA:** {time_formatter(eta)}"
                         )
+                        # Update global WebApp tracker
+                        percent = (downloaded / total * 100) if total else 0
+                        WEBAPP_PROGRESS[user_id] = {
+                            "action": "Downloading...",
+                            "current": humanbytes(downloaded),
+                            "total": humanbytes(total) if total else "Unknown",
+                            "speed": f"{humanbytes(speed)}/s" if speed else "",
+                            "percentage": round(percent, 1)
+                        }
                         try:
                             await progress_msg.edit_text(text, reply_markup=cancel_button(user_id))
                         except Exception:
@@ -889,6 +910,15 @@ async def upload_file(
             f"**Speed:** {humanbytes(speed)}/s\n"
             f"**ETA:** {time_formatter(eta)}"
         )
+        # Update global WebApp tracker
+        percent = (current / total * 100) if total else 0
+        WEBAPP_PROGRESS[chat_id] = {
+            "action": "Uploading to Telegram...",
+            "current": humanbytes(current),
+            "total": humanbytes(total) if total else "Unknown",
+            "speed": f"{humanbytes(speed)}/s" if speed else "",
+            "percentage": round(percent, 1)
+        }
         try:
             await progress_msg.edit_text(text, reply_markup=cancel_button(chat_id))
         except Exception:

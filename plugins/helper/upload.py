@@ -614,8 +614,8 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
     scaled to max width 320 px, saved as JPEG.  Returns the path or None on failure.
     """
     thumb_path = os.path.join(Config.DOWNLOAD_LOCATION, f"thumb_auto_{chat_id}.jpg")
-    # Pick a timestamp: 10% into the video, minimum 1 s
-    seek = max(1, int(duration * 0.1)) if duration else 1
+    # Pick a timestamp: 1 second in to ensure instantaneous extraction without parsing deep into heavy video indexes
+    seek = 1
     try:
         proc = await asyncio.create_subprocess_exec(
             _get_ffmpeg_bin(),

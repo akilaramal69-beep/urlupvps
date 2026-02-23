@@ -3,6 +3,8 @@ import os
 import re
 import time
 import urllib.parse
+import mimetypes
+import aiohttp
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from plugins.config import Config
@@ -270,12 +272,11 @@ async def resolve_rename(
     # Guess if the file is a video to show the audio extraction button
     mime_type, _ = mimetypes.guess_type(filename)
     if not mime_type and not is_ytdlp_url(url):
-        import aiohttp
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.head(url, allow_redirects=True, timeout=5) as resp:
                     mime_type = resp.headers.get("Content-Type", "").split(";")[0].strip()
-        except:
+        except Exception:
             pass
 
     is_video = (mime_type and mime_type.startswith("video/")) or is_ytdlp_url(url)

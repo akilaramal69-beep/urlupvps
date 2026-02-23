@@ -353,10 +353,9 @@ async def download_ytdlp(
     ffmpeg_available = await check_ffmpeg()
 
     if format_id == "best":
-        if ffmpeg_available:
-            fmt = "bestvideo+bestaudio/best"
-        else:
-            fmt = "best"
+        # User requested max quality but wants to avoid slow FFmpeg merging times.
+        # "best" explicitly asks yt-dlp for the best pre-merged video/audio file.
+        fmt = "best[ext=mp4]/best"
     elif format_id:
         # If user picked a specific resolution, we try to get that video + best audio
         # or just that specific format if it's already merged.

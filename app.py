@@ -57,12 +57,10 @@ def api_download():
 
     data = request.json
     url = data.get("url")
-    chat_id = data.get("chat_id")
-    format_id = data.get("format_id")
-    mode = data.get("mode", "media")
-
-    if not url or not chat_id:
+    if not url or not data.get("chat_id"):
         return {"error": "URL or chat_id missing."}, 400
+
+    chat_id = int(data.get("chat_id"))
 
     from plugins.commands import trigger_webapp_download
     

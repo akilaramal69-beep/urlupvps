@@ -164,19 +164,18 @@ async def _do_upload_logic(
     force_document: bool = False,
     format_id: str = None,
 ):
-    Config.LOGGER.info(f"_do_upload_logic heartbeat 1/3 for {user_id}")
+    # status_msg already exists as the 'reply_to' message from trigger_webapp_download
+    status_msg = reply_to
+    
     # Heartbeat Step 2: Preparing status message
     Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Preparing Bot Context...",
-        "percentage": 2,
+        "percentage": 5,
         "current": "0 B",
         "total": "Unknown",
         "speed": "---"
     }
-
-    status_msg = await reply_to.reply_text(
-        f"📥 Starting download…\n`{filename}`", quote=True
-    )
+    Config.LOGGER.info(f"_do_upload_logic starting for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
     
     # Heartbeat Step 3: Entering Engine
     Config.WEBAPP_PROGRESS[user_id] = {

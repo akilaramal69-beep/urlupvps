@@ -1,6 +1,6 @@
 # 🤖 Telegram URL Uploader Bot
 
-Upload files up to **2 GB** to Telegram from any URL — including YouTube, Instagram, TikTok and 700+ more platforms. Built with [Pyrogram](https://docs.pyrogram.org/) (MTProto) for large file support, deployable on **Koyeb**.
+Upload files up to **2 GB** to Telegram from any URL — including Instagram, TikTok, Twitter/X and 700+ more platforms. Built with [Pyrogram](https://docs.pyrogram.org/) (MTProto) for large file support, deployable on **Koyeb**.
 
 ---
 
@@ -10,7 +10,7 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 |---|---|
 | 📱 Telegram Mini App | Modern web interface for link scanning, quality selection, and progress tracking |
 | 📤 Direct URL Upload | Send any direct download URL — bot downloads & uploads |
-| 📺 yt-dlp Integration | Download from YouTube, Instagram, TikTok, Twitter/X, Reddit, Facebook, Vimeo + 700 more |
+| 📺 yt-dlp Integration | Download from Instagram, TikTok, Twitter/X, Reddit, Facebook, Vimeo + 700 more |
 | ✏️ File Renaming | Bot asks for a new filename before every upload |
 | 🎬 Media / Document mode | Choose to send as streamable video or raw document |
 | 🎵 Audio Extraction | Extract high-quality audio tracks directly from video links |
@@ -34,7 +34,7 @@ Upload files up to **2 GB** to Telegram from any URL — including YouTube, Inst
 
 ## 🌐 Supported Platforms (yt-dlp)
 
-YouTube · Instagram · Twitter / X · TikTok · Facebook · Reddit · Vimeo · Dailymotion · Twitch · SoundCloud · Bilibili · Rumble · Odysee · Streamable · Mixcloud · Pinterest + [700 more](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
+Instagram · TikTok · Twitter / X · Facebook · Reddit · Vimeo · Dailymotion · Twitch · SoundCloud · Bilibili · Rumble · Odysee · Streamable · Mixcloud · Pinterest + [700 more](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
 
 ---
 

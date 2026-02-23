@@ -5,19 +5,7 @@ import asyncio
 from plugins.config import Config
 from pyrogram import Client, idle
 
-# Global bot instance so Flask can push tasks to it
-plugins = dict(root="plugins")
-bot_client = Client(
-    Config.SESSION_NAME,
-    bot_token=Config.BOT_TOKEN,
-    api_id=Config.API_ID,
-    api_hash=Config.API_HASH,
-    plugins=plugins,
-    sleep_threshold=300,
-    workers=8,
-    upload_boost=True,
-    max_concurrent_transmissions=5,
-)
+from plugins.helper.shared import bot_client
 
 def run_health_server():
     import app  # noqa: F401 – registers routes

@@ -8,6 +8,7 @@ import aiohttp
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from plugins.config import Config
+from plugins.helper.shared import bot_client, WEBAPP_PROGRESS
 from plugins.helper.database import add_user, get_user, update_user, is_banned
 from plugins.helper.upload import (
     download_url, upload_file, humanbytes,
@@ -168,7 +169,7 @@ async def _do_upload_logic(
     status_msg = reply_to
     
     # Heartbeat Step 2: Preparing status message
-    Config.WEBAPP_PROGRESS[user_id] = {
+    WEBAPP_PROGRESS[user_id] = {
         "action": "Preparing Bot Context...",
         "percentage": 5,
         "current": "0 B",
@@ -178,7 +179,7 @@ async def _do_upload_logic(
     Config.LOGGER.info(f"_do_upload_logic starting for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
     
     # Heartbeat Step 3: Entering Engine
-    Config.WEBAPP_PROGRESS[user_id] = {
+    WEBAPP_PROGRESS[user_id] = {
         "action": "Handing off to Engine...",
         "percentage": 4,
         "current": "0 B",
@@ -211,7 +212,7 @@ async def _do_upload_logic(
         await status_msg.edit_text("✅ Upload complete!")
         
         # Signal the WebApp that the file is ready in chat
-        Config.WEBAPP_PROGRESS[user_id] = {
+        WEBAPP_PROGRESS[user_id] = {
             "action": "Complete",
             "percentage": 100,
             "url": "tg://resolve?domain=linktotelebot" 
@@ -241,14 +242,14 @@ async def _do_upload_logic(
             pass
     except ValueError as e:
         await status_msg.edit_text(f"❌ {e}")
-        Config.WEBAPP_PROGRESS[user_id] = {
+        WEBAPP_PROGRESS[user_id] = {
             "action": f"Error: {e}",
             "percentage": 0
         }
     except Exception as e:
         Config.LOGGER.exception("Upload error")
         await status_msg.edit_text(f"❌ Error: `{e}`")
-        Config.WEBAPP_PROGRESS[user_id] = {
+        WEBAPP_PROGRESS[user_id] = {
             "action": f"Error: {e}",
             "percentage": 0
         }
@@ -667,17 +668,15 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
     Called by Flask route `/api/download` to push a task directly into the bot queue.
     Because Flask handles the request synchronously, it fires this onto the main event loop.
     """
-    from bot import bot_client
-    
     # Initialize progress entry immediately so UI doesn't show "idle"
-    Config.WEBAPP_PROGRESS[chat_id] = {
+    WEBAPP_PROGRESS[chat_id] = {
         "action": "Initializing download...",
         "percentage": 1,
         "current": "0 B",
         "total": "Unknown",
         "speed": "---"
     }
-    Config.LOGGER.info(f"Task queued for {chat_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
+    Config.LOGGER.info(f"Task queued for {chat_id}. SyncID={id(WEBAPP_PROGRESS)}")
     
     # We must quickly send an "Uploading..." stub to the user using the Pyrogram app
     status_msg = await bot_client.send_message(

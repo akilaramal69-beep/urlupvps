@@ -84,16 +84,29 @@ def api_progress():
         return {"error": "Invalid user_id."}, 400
 
     user_id = int(user_id_str)
-    from plugins.config import Config
+    from plugins.helper.shared import WEBAPP_PROGRESS
     
-    progress_data = Config.WEBAPP_PROGRESS.get(user_id)
+    progress_data = WEBAPP_PROGRESS.get(user_id)
     # Safe logging
-    Config.LOGGER.info(f"Progress request for {user_id}: SyncID={id(Config.WEBAPP_PROGRESS)}, Found={bool(progress_data)}")
+    Config.LOGGER.info(f"Progress request for {user_id}: SyncID={id(WEBAPP_PROGRESS)}, Found={bool(progress_data)}")
     
     if progress_data:
         return jsonify(progress_data), 200
     else:
         return jsonify({"action": "idle", "percentage": 0}), 200
+
+@app.route("/api/debug_state")
+def api_debug_state():
+    from plugins.helper.shared import WEBAPP_PROGRESS
+    import sys
+    res = {
+        "sync_id": id(WEBAPP_PROGRESS),
+        "keys": list(WEBAPP_PROGRESS.keys()),
+        "data": WEBAPP_PROGRESS,
+        "python_path": sys.path
+    }
+    return jsonify(res), 200
+
 @app.route("/health")
 def health():
     if app.is_shutting_down:

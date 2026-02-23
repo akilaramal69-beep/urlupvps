@@ -11,6 +11,7 @@ import aiofiles
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
+from plugins.helper.shared import WEBAPP_PROGRESS
 
 PROGRESS_UPDATE_DELAY = 1  # seconds between progress edits
 
@@ -322,7 +323,7 @@ async def download_ytdlp(
     out_dir = Config.DOWNLOAD_LOCATION
     os.makedirs(out_dir, exist_ok=True)
     
-    Config.LOGGER.info(f"download_ytdlp started for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
+    Config.LOGGER.info(f"download_ytdlp started for {user_id}. SyncID={id(WEBAPP_PROGRESS)}")
 
     # State update for WebApp
     Config.WEBAPP_PROGRESS[user_id] = {
@@ -361,7 +362,7 @@ async def download_ytdlp(
             )
             # Update global WebApp tracker
             percent = (done / total * 100) if total else 0
-            Config.WEBAPP_PROGRESS[user_id] = {
+            WEBAPP_PROGRESS[user_id] = {
                 "action": "Downloading Media...",
                 "current": humanbytes(done),
                 "total": humanbytes(total) if total else "Unknown",
@@ -494,7 +495,7 @@ async def download_cobalt(
         )
         
         # Initial state for WebApp
-        Config.WEBAPP_PROGRESS[user_id] = {
+        WEBAPP_PROGRESS[user_id] = {
             "action": "Requesting Extraction Server...",
             "percentage": 5,
             "current": "0 B",
@@ -548,7 +549,7 @@ async def download_cobalt(
             await _safe_edit(progress_msg, "📥 **Extracting Media…** ⚙️", reply_markup=cancel_button(user_id))
             
             # Transition state for WebApp
-            Config.WEBAPP_PROGRESS[user_id] = {
+            WEBAPP_PROGRESS[user_id] = {
                 "action": "Starting Download...",
                 "percentage": 10,
                 "current": "0 B",
@@ -586,7 +587,7 @@ async def download_cobalt(
                             )
                             # Update global WebApp tracker
                             percent = (downloaded / total * 100) if total else 0
-                            Config.WEBAPP_PROGRESS[user_id] = {
+                            WEBAPP_PROGRESS[user_id] = {
                                 "action": "Downloading...",
                                 "current": humanbytes(downloaded),
                                 "total": humanbytes(total) if total else "Unknown",
@@ -749,7 +750,7 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
             elapsed = now - start_time_ref[0]
             # Since HLS streaming size is unknown, we fake a pulsing progress bar in the UI
             pulsing_pct = min(((elapsed % 10) / 10) * 100, 99.9)
-            Config.WEBAPP_PROGRESS[user_id] = {
+            WEBAPP_PROGRESS[user_id] = {
                 "action": "Weaving Stream together... 🧵",
                 "current": time_formatter(elapsed),
                 "total": "Unknown",
@@ -919,7 +920,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                         )
                         # Update global WebApp tracker
                         percent = (downloaded / total * 100) if total else 0
-                        Config.WEBAPP_PROGRESS[user_id] = {
+                        WEBAPP_PROGRESS[user_id] = {
                             "action": "Downloading...",
                             "current": humanbytes(downloaded),
                             "total": humanbytes(total) if total else "Unknown",
@@ -983,7 +984,7 @@ async def upload_file(
         )
         # Update global WebApp tracker
         percent = (current / total * 100) if total else 0
-        Config.WEBAPP_PROGRESS[chat_id] = {
+        WEBAPP_PROGRESS[chat_id] = {
             "action": "Uploading to Telegram...",
             "current": humanbytes(current),
             "total": humanbytes(total) if total else "Unknown",

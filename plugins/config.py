@@ -46,7 +46,4 @@ class Config:
     FFMPEG_PATH: str = os.environ.get("FFMPEG_PATH", "ffmpeg")
     SESSION_NAME: str = "url_uploader_bot"
     COBALT_API_URL: str = os.environ.get("COBALT_API_URL", "https://permanent-coral-akila-519a0c52.koyeb.app")
-    
-    # ── Global Shared State (State Sync) ─────────────────
-    WEBAPP_PROGRESS: dict = {} 
 

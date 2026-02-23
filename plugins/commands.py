@@ -320,11 +320,25 @@ async def start_handler(client: Client, message: Message):
     buttons.append([InlineKeyboardButton("❓ Help", callback_data="help"),
                     InlineKeyboardButton("ℹ️ About", callback_data="about")])
     kb = InlineKeyboardMarkup(buttons)
-    await message.reply_text(
+    
+    welcome_text = (
         f"👋 Hello **{user.first_name}**!\n\n"
         "I can upload files up to **2 GB** to Telegram from any direct URL.\n\n"
-        "📱 **Click the big Web Interface button below to try the new Mini App!**\n"
-        "(You can also send a URL or use `/upload <url>` normally without it).",
+    )
+    
+    if not Config.ALLOW_BOT_URL_UPLOAD and user.id != Config.OWNER_ID and user.id not in Config.ADMIN:
+        welcome_text += (
+            "⚠️ **Direct bot uploads are currently disabled for users.**\n"
+            "Please use the **Web Interface** button below to submit your links!"
+        )
+    else:
+        welcome_text += (
+            "📱 **Click the big Web Interface button below to try the new Mini App!**\n"
+            "(You can also send a URL or use `/upload <url>` normally without it)."
+        )
+
+    await message.reply_text(
+        welcome_text,
         reply_markup=kb,
         quote=True,
     )
@@ -483,6 +497,19 @@ async def upload_handler(client: Client, message: Message):
         return await message.reply_text("🚫 You are banned.")
 
     args = message.command
+    
+    # Check if bot upload is allowed or user is admin
+    if not Config.ALLOW_BOT_URL_UPLOAD and user.id != Config.OWNER_ID and user.id not in Config.ADMIN:
+        from pyrogram.types import WebAppInfo
+        app_url = "https://swift-vilhelmina-akila-10dce4a8.koyeb.app"
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("📱 Open Web Interface 📱", web_app=WebAppInfo(url=app_url))]])
+        return await message.reply_text(
+            "⚠️ **Direct bot uploads are currently disabled.**\n\n"
+            "Please use the **Web Interface** below to submit your links. It's faster and supports more features!",
+            reply_markup=kb,
+            quote=True
+        )
+
     url = None
     if len(args) > 1:
         url = args[1].strip()
@@ -570,6 +597,19 @@ async def text_handler(client: Client, message: Message):
         await add_user(user.id, user.username)
         if await is_banned(user.id):
             return await message.reply_text("🚫 You are banned.")
+        
+        # Check if bot upload is allowed or user is admin
+        if not Config.ALLOW_BOT_URL_UPLOAD and user.id != Config.OWNER_ID and user.id not in Config.ADMIN:
+            from pyrogram.types import WebAppInfo
+            app_url = "https://swift-vilhelmina-akila-10dce4a8.koyeb.app"
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("📱 Open Web Interface 📱", web_app=WebAppInfo(url=app_url))]])
+            return await message.reply_text(
+                "⚠️ **Direct bot uploads are currently disabled.**\n\n"
+                "Please use the **Web Interface** below to submit your links. It's faster and supports more features!",
+                reply_markup=kb,
+                quote=True
+            )
+
         # For yt-dlp URLs, fetch video title as suggested filename
         if is_ytdlp_url(text):
             status_info = await message.reply_text("🔍 Fetching video info…", quote=True)

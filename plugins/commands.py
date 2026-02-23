@@ -108,7 +108,8 @@ def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
             row.append(InlineKeyboardButton(label, callback_data=f"qual:{user_id}:{f['format_id']}"))
         buttons.append(row)
     # Add a "Best Quality" button at the end
-    buttons.append([InlineKeyboardButton("✨ Best Quality (Auto)", callback_data=f"qual:{user_id}:best")])
+    best_fmt = formats[0]['format_id'] if formats else "best"
+    buttons.append([InlineKeyboardButton("✨ Best Quality (Auto)", callback_data=f"qual:{user_id}:best_{best_fmt}")])
     return InlineKeyboardMarkup(buttons)
 
 
@@ -329,7 +330,14 @@ async def cb_quality(client: Client, callback_query: CallbackQuery):
         return await callback_query.answer("Already processed or expired.", show_alert=True)
 
     await callback_query.answer()
-    chosen_label = format_id if format_id != "best" else "Best"
+    
+    if format_id.startswith("best_"):
+        actual_format = format_id.split("best_")[1]
+        chosen_label = "Best (Auto)"
+        format_id = actual_format
+    else:
+        chosen_label = format_id
+
     try:
         await callback_query.message.edit_text(f"✅ Quality: **{chosen_label}**")
     except Exception:
@@ -339,7 +347,7 @@ async def cb_quality(client: Client, callback_query: CallbackQuery):
     PENDING_MODE[user_id] = {
         "url": pending["url"],
         "filename": pending["filename"],
-        "format_id": None if format_id == "best" else format_id
+        "format_id": format_id
     }
     await ask_mode(callback_query.message, user_id, pending["filename"])
 

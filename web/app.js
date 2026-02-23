@@ -216,7 +216,7 @@ function startProgressPolling(userId) {
 
             const displayPct = parseFloat(data.percentage).toFixed(1);
             progressPercent.innerText = `${displayPct}%`;
-            progressFill.style.width = `${data.percentage}%`;
+            progressFill.style.transform = `scaleX(${data.percentage / 100})`;
 
             if (data.current) {
                 progressBytes.innerText = `${data.current} / ${data.total}`;

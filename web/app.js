@@ -6,7 +6,7 @@ let selectedMode = 'media';
 let currentFormats = [];
 
 // Safe Initialization
-document.addEventListener('DOMContentLoaded', () => {
+function initApp() {
     // 1. Initialize Telegram Web App with safety
     if (window.Telegram && window.Telegram.WebApp) {
         tg = window.Telegram.WebApp;
@@ -28,7 +28,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 3. UI Element Bindings
     setupUI();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
 
 // UI Elements (Defined after DOM is ready)
 let urlForm, linkInput, checkBtn, scanLoader, errorMsg;

@@ -209,6 +209,25 @@
             margin-top: 10px
         }
 
+        .loader {
+            border: 3px solid transparent;
+            border-top: 3px solid #fff;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg)
+            }
+
+            100% {
+                transform: rotate(360deg)
+            }
+        }
+
         @keyframes brandingPulse {
 
             0%,
@@ -265,7 +284,7 @@
         <main class="content-panel">
             <form id="urlForm" class="input-form">
                 <div class="input-group">
-                    <input type="url" id="linkInput" placeholder="https://instagram.com/p/..." required
+                    <input type="text" id="linkInput" placeholder="https://instagram.com/p/..." required
                         autocomplete="off">
                     <button type="submit" id="checkBtn">
                         <span id="btnText">🚀 Download</span>
@@ -323,7 +342,7 @@
     </div>
 
     <!-- Application Logic -->
-    <script src="app.js" defer></script>
+    <script src="app.js?v=2" defer></script>
 </body>
 
 </html>

@@ -8,7 +8,7 @@ import aiohttp
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from plugins.config import Config
-from plugins.helper.shared import bot_client, WEBAPP_PROGRESS
+from utils.shared import bot_client, WEBAPP_PROGRESS
 from plugins.helper.database import add_user, get_user, update_user, is_banned
 from plugins.helper.upload import (
     download_url, upload_file, humanbytes,

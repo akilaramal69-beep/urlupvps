@@ -84,7 +84,7 @@ def api_progress():
         return {"error": "Invalid user_id."}, 400
 
     user_id = int(user_id_str)
-    from plugins.helper.shared import WEBAPP_PROGRESS
+    from utils.shared import WEBAPP_PROGRESS
     
     progress_data = WEBAPP_PROGRESS.get(user_id)
     # Safe logging

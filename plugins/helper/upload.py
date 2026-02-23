@@ -11,7 +11,7 @@ import aiofiles
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
-from plugins.helper.shared import WEBAPP_PROGRESS
+from utils.shared import WEBAPP_PROGRESS
 
 PROGRESS_UPDATE_DELAY = 1  # seconds between progress edits
 

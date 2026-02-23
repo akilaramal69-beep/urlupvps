@@ -5,7 +5,7 @@ import asyncio
 from plugins.config import Config
 from pyrogram import Client, idle
 
-from plugins.helper.shared import bot_client
+from utils.shared import bot_client
 
 def run_health_server():
     import app  # noqa: F401 – registers routes

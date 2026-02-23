@@ -62,7 +62,7 @@ urlForm.addEventListener('submit', async (e) => {
     modeSection.classList.add('hidden');
 
     // UI Loading state
-    checkBtn.querySelector('#btnText').classList.add('hidden');
+    checkBtn.querySelector('#btnText').innerText = "⏳ Processing...";
     scanLoader.classList.remove('hidden');
     checkBtn.disabled = true;
 
@@ -85,7 +85,7 @@ urlForm.addEventListener('submit', async (e) => {
     } catch (err) {
         showError(err.message);
     } finally {
-        checkBtn.querySelector('#btnText').classList.remove('hidden');
+        checkBtn.querySelector('#btnText').innerText = "🚀 Download";
         scanLoader.classList.add('hidden');
         checkBtn.disabled = false;
     }
@@ -241,12 +241,12 @@ function startProgressPolling(userId) {
             // Check for completion
             if (data.action === "Complete" || data.percentage >= 100) {
                 clearInterval(pollInterval);
-                progressAction.innerText = "Processing Complete! ✅";
+                progressAction.innerText = "File is ready in your chat! ✅";
                 openTgBtn.classList.remove('hidden');
 
-                // Clicking "Get Processed File" securely deep-links back into the Telegram bot chat
+                // Clicking "Get Processed File" closes the Mini App so the user can see the file in chat
                 openTgBtn.addEventListener('click', () => {
-                    tg.openTelegramLink(data.url || "tg://resolve?domain=linktotelebot");
+                    tg.close();
                 });
                 tg.HapticFeedback.notificationOccurred('success');
             }

@@ -40,28 +40,35 @@ body {
     padding-bottom: 30px;
 }
 
-/* ── Ad Banners ── */
-.ad-banner {
-    width: 100%;
-    height: 60px;
-    background: repeating-linear-gradient(45deg,
-            var(--glass-bg),
-            var(--glass-bg) 10px,
-            transparent 10px,
-            transparent 20px);
-    border: 1px dashed var(--glass-border);
-    border-radius: 12px;
+/* ── Brand Image ── */
+.hero-brand {
     display: flex;
-    align-items: center;
     justify-content: center;
-    margin: 10px 0;
+    margin-bottom: 15px;
 }
 
-.ad-label {
-    font-size: 0.8rem;
-    color: var(--hint-color);
-    text-transform: uppercase;
-    letter-spacing: 1px;
+.brand-img {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--button-color);
+    box-shadow: 0 0 20px rgba(79, 172, 254, 0.5);
+    animation: brandingPulse 3s infinite ease-in-out;
+}
+
+@keyframes brandingPulse {
+
+    0%,
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 20px rgba(79, 172, 254, 0.5);
+    }
+
+    50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 35px rgba(79, 172, 254, 0.8);
+    }
 }
 
 /* ── Header ── */

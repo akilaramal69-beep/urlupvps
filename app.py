@@ -6,29 +6,38 @@ from plugins.config import Config
 # Serve the MiniApp directly from the new `web/` folder
 app = Flask(__name__, static_folder="web")
 
-# Set to True by bot.py once the Pyrogram client is connected to Telegram.
-# Koyeb will only route traffic once /health returns 200.
+# Runtime flags used by bot.py
 app.is_ready = False
-
-# Set to True when SIGTERM is received (graceful shutdown in progress).
 app.is_shutting_down = False
 
+# Global cache for the optimized HTML to save Disk I/O
+_INDEX_HTML_CACHE = None
 
 @app.route("/")
 def index():
+    global _INDEX_HTML_CACHE
     if app.is_shutting_down:
         return "🔄 Bot is shutting down…", 503
     if not app.is_ready:
         return "⏳ Bot is starting…", 503
 
+    if _INDEX_HTML_CACHE:
+        return _INDEX_HTML_CACHE
+
     try:
-        with open(os.path.join("web", "index.html"), "r", encoding="utf-8") as f:
+        html_path = os.path.join("web", "index.html")
+        if not os.path.exists(html_path):
+            return "404 - Web assets missing", 404
+            
+        with open(html_path, "r", encoding="utf-8") as f:
             content = f.read()
             # Inject Block ID directly into HTML to save an API request
             content = content.replace("{{ADSGRAM_BLOCK_ID}}", Config.ADSGRAM_BLOCK_ID)
+            _INDEX_HTML_CACHE = content
             return content
     except Exception as e:
-        return str(e), 500
+        Config.LOGGER.error(f"Error serving index: {e}")
+        return "Internal Server Error", 500
 
 @app.route("/<path:path>")
 def serve_static(path):

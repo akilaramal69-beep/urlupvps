@@ -1,33 +1,69 @@
-// Initialize Telegram Web App
-const tg = window.Telegram.WebApp;
-tg.expand(); // Expand to maximum height
+// State Variables
+let tg = null;
+let adController = null;
+let selectedFormat = null;
+let selectedMode = 'media';
+let currentFormats = [];
 
-// UI Elements
-const urlForm = document.getElementById('urlForm');
-const linkInput = document.getElementById('linkInput');
-const checkBtn = document.getElementById('checkBtn');
-const scanLoader = document.getElementById('scanLoader');
-const errorMsg = document.getElementById('errorMsg');
+// Safe Initialization
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Initialize Telegram Web App with safety
+    if (window.Telegram && window.Telegram.WebApp) {
+        tg = window.Telegram.WebApp;
+        tg.expand();
+        console.log("Telegram SDK initialized.");
+    } else {
+        console.warn("Not running in Telegram. Features may be limited.");
+        // Mock for browser testing
+        tg = {
+            expand: () => { },
+            initDataUnsafe: {},
+            HapticFeedback: { notificationOccurred: () => { } },
+            close: () => { window.close(); }
+        };
+    }
 
-const qualitySection = document.getElementById('qualitySection');
-const qualityList = document.getElementById('qualityList');
+    // 2. Initialize Ads
+    initAds();
 
-const modeSection = document.getElementById('modeSection');
-const modeBtns = document.querySelectorAll('.mode-btn');
-const finalDownloadBtn = document.getElementById('finalDownloadBtn');
+    // 3. UI Element Bindings
+    setupUI();
+});
 
-const progressSection = document.getElementById('progressSection');
-const progressAction = document.getElementById('progressAction');
-const progressPercent = document.getElementById('progressPercent');
-const progressFill = document.getElementById('progressFill');
-const progressBytes = document.getElementById('progressBytes');
-const progressSpeed = document.getElementById('progressSpeed');
-const openTgBtn = document.getElementById('openTgBtn');
-const filenameInput = document.getElementById('filenameInput');
+// UI Elements (Defined after DOM is ready)
+let urlForm, linkInput, checkBtn, scanLoader, errorMsg;
+let qualitySection, qualityList, modeSection, modeBtns, finalDownloadBtn;
+let progressSection, progressAction, progressPercent, progressFill, progressBytes, progressSpeed, openTgBtn, filenameInput;
+
+function setupUI() {
+    urlForm = document.getElementById('urlForm');
+    linkInput = document.getElementById('linkInput');
+    checkBtn = document.getElementById('checkBtn');
+    scanLoader = document.getElementById('scanLoader');
+    errorMsg = document.getElementById('errorMsg');
+    qualitySection = document.getElementById('qualitySection');
+    qualityList = document.getElementById('qualityList');
+    modeSection = document.getElementById('modeSection');
+    modeBtns = document.querySelectorAll('.mode-btn');
+    finalDownloadBtn = document.getElementById('finalDownloadBtn');
+    progressSection = document.getElementById('progressSection');
+    progressAction = document.getElementById('progressAction');
+    progressPercent = document.getElementById('progressPercent');
+    progressFill = document.getElementById('progressFill');
+    progressBytes = document.getElementById('progressBytes');
+    progressSpeed = document.getElementById('progressSpeed');
+    openTgBtn = document.getElementById('openTgBtn');
+    filenameInput = document.getElementById('filenameInput');
+
+    // Attach Listeners
+    urlForm.addEventListener('submit', handleScan);
+    modeBtns.forEach(btn => btn.addEventListener('click', handleModeClick));
+    finalDownloadBtn.addEventListener('click', handleFinalDownload);
+}
+
 
 
 // ── Adsgram SDK Initialization ──────────────────────────────────────────────
-let adController = null;
 function initAds() {
     try {
         const blockId = window.APP_CONFIG?.adsgram_block_id || "int-23574";
@@ -38,38 +74,11 @@ function initAds() {
         console.error("Adsgram init error:", e);
     }
 }
-// Initialize after a tiny delay for defer scripts
-setTimeout(initAds, 100);
 
-// State Variables
-let selectedFormat = null;
-let selectedMode = 'media';
-let currentFormats = [];
+// ── Event Handlers ──
 
-// Helper: Show error
-function showError(msg) {
-    errorMsg.textContent = msg;
-    errorMsg.classList.remove('hidden');
-}
-
-function hideError() {
-    errorMsg.classList.add('hidden');
-}
-
-// Helper: Format bytes
-function humanbytes(size) {
-    if (!size) return "0 B";
-    const units = ["B", "KB", "MB", "GB"];
-    let i = 0;
-    while (size >= 1024 && i < units.length - 1) {
-        size /= 1024;
-        i++;
-    }
-    return i === 0 ? `${size} ${units[i]}` : `${size.toFixed(2)} ${units[i]}`;
-}
-
-// ── Step 1: Scan URL and fetch formats ──
-urlForm.addEventListener('submit', async (e) => {
+// Step 1: Scan URL and fetch formats
+async function handleScan(e) {
     e.preventDefault();
     const url = linkInput.value.trim();
     if (!url) return showError("Please enter a valid URL.");
@@ -91,14 +100,10 @@ urlForm.addEventListener('submit', async (e) => {
         });
 
         const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Failed to fetch media details.");
-        }
+        if (!response.ok) throw new Error(data.error || "Failed to fetch media details.");
 
         currentFormats = data.formats || [];
-        const suggestedTitle = data.title || "";
-        renderQualityButtons(currentFormats, suggestedTitle);
+        renderQualityButtons(currentFormats, data.title || "");
 
     } catch (err) {
         showError(err.message);
@@ -107,80 +112,20 @@ urlForm.addEventListener('submit', async (e) => {
         scanLoader.classList.add('hidden');
         checkBtn.disabled = false;
     }
-});
-
-// ── Step 2: Render Quality Buttons ──
-function renderQualityButtons(formats, title) {
-    qualityList.innerHTML = '';
-    selectedFormat = null;
-
-    // Set suggested filename in input
-    if (title) {
-        // Simple sanitization for display
-        filenameInput.value = title.replace(/[\\/*?:"<>|]/g, "") + ".mp4";
-    }
-
-    if (formats.length === 0) {
-        // Direct media links (no yt-dlp formats) skip straight to Mode Selection
-        selectedFormat = "direct";
-        qualitySection.classList.add('hidden');
-        modeSection.classList.remove('hidden');
-        return;
-    }
-
-    // Generate yt-dlp quality buttons
-    formats.forEach(f => {
-        const btn = document.createElement('button');
-        btn.className = 'qual-btn';
-        btn.textContent = `${f.resolution} (${humanbytes(f.filesize)})`;
-        btn.dataset.id = f.format_id;
-
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.qual-btn').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-            selectedFormat = f.format_id;
-            modeSection.classList.remove('hidden'); // Show mode options
-        });
-
-        qualityList.appendChild(btn);
-    });
-
-    // Add Best Quality Auto button
-    const bestFmt = formats[0].format_id; // formats are pre-sorted highest to lowest by backend
-    const bestBtn = document.createElement('button');
-    bestBtn.className = 'qual-btn';
-    bestBtn.textContent = '✨ Best Quality (Auto)';
-    bestBtn.dataset.id = `best_${bestFmt}`;
-    bestBtn.style.gridColumn = "1 / -1"; // Make it full width
-
-    bestBtn.addEventListener('click', () => {
-        document.querySelectorAll('.qual-btn').forEach(b => b.classList.remove('selected'));
-        bestBtn.classList.add('selected');
-        selectedFormat = `best_${bestFmt}`;
-        modeSection.classList.remove('hidden');
-    });
-
-    qualityList.appendChild(bestBtn);
-    qualitySection.classList.remove('hidden');
 }
 
-// ── Step 3: Handle Mode Selection ──
-modeBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-        modeBtns.forEach(b => b.classList.remove('mode-selected'));
-        btn.classList.add('mode-selected');
-        selectedMode = btn.dataset.mode;
-    });
-});
+// Step 2: Handle Mode Selection
+function handleModeClick(e) {
+    const btn = e.currentTarget;
+    modeBtns.forEach(b => b.classList.remove('mode-selected'));
+    btn.classList.add('mode-selected');
+    selectedMode = btn.dataset.mode;
+}
 
-// ── Step 4: Submit Download Task to Backend ──
-finalDownloadBtn.addEventListener('click', async () => {
+// Step 3: Global Action - Start Final Download with Ads
+async function handleFinalDownload() {
     const url = linkInput.value.trim();
-
-    // Identify Telegram User
-    // If testing outside telegram, fallback to 0
-    const user = tg.initDataUnsafe?.user;
-    const userId = user ? user.id : 0;
+    const userId = tg?.initDataUnsafe?.user?.id || 0;
 
     // Show Adsgram Interstitial before final download
     if (adController) {
@@ -194,7 +139,7 @@ finalDownloadBtn.addEventListener('click', async () => {
     } else {
         startFinalDownload(url, userId);
     }
-});
+}
 
 async function startFinalDownload(url, userId) {
     if (!url) return;

@@ -1,11 +1,13 @@
 import asyncio
 from pyrogram import Client
 from plugins.config import Config
+import time
 
-import os
-project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-plugins_path = os.path.join(project_root, "plugins")
-plugins = dict(root=plugins_path)
+print(f"🧬 Loading utils.shared at {time.time()} (Memory ID: {id(Config)})")
+
+# Initialize the Bot Client here so it can be safely imported by any module
+# without causing circular imports or re-running the entry-point script.
+plugins = dict(root="plugins")
 
 bot_client = Client(
     Config.SESSION_NAME,

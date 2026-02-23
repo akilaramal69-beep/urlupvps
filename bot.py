@@ -3,13 +3,20 @@ import sys
 import threading
 import asyncio
 from plugins.config import Config
-from pyrogram import Client, idle
+from pyrogram import Client, idle, filters
+import app  # noqa: F401
 
-from utils.shared import bot_client
+from utils.shared import bot_client, WEBAPP_PROGRESS
+
+# Register a global ping handler for diagnostics
+@bot_client.on_message(filters.command("ping") & filters.private)
+async def ping_handler(client, message):
+    print(f"📥 Received /ping from {message.from_user.id} at {time.time()}")
+    await message.reply_text("🏓 Pong! Bot is alive and well.")
 
 def run_health_server():
-    import app  # noqa: F401 – registers routes
     from app import app as flask_app
+    print("🌍 Starting Flask server...")
     flask_app.run(host="0.0.0.0", port=8080, use_reloader=False)
 
 
@@ -54,19 +61,22 @@ if __name__ == "__main__":
 
     # ── Lifecycle: start → mark healthy → idle → shutdown ────────────────
     async def main():
-        print("🏃 Starting main coroutine...")
-        from app import app as flask_app
+        print("🔧 Initializing main coroutine...")
+        # Try to connect and verify identity
+        print("🔗 Connecting bot client...")
+        await bot_client.start()
+        print("✅ Bot client started.")
         
+        try:
+            me = await bot_client.get_me()
+            print(f"✅ Logged in as: @{me.username}")
+        except Exception as e:
+            print(f"⚠️ Could not get bot info: {e}")
+
         # Capture the active asyncio loop so Flask threads can dispatch tasks to it
         print("🌀 Capturing event loop...")
+        from app import app as flask_app
         flask_app.bot_loop = asyncio.get_running_loop()
-
-        # Add a temporary ping handler to verify bot activity
-        from pyrogram import filters
-        @bot_client.on_message(filters.command("ping") & filters.private)
-        async def ping_handler(client, message):
-             print(f"📥 Received /ping from {message.from_user.id}")
-             await message.reply_text("🏓 Pong! Bot is alive and well.")
 
         # Mark health check as ready — Koyeb now routes traffic here
         flask_app.is_ready = True
@@ -77,12 +87,14 @@ if __name__ == "__main__":
 
         # Signal received — mark as shutting down
         print("👋 Bot stopping cleanly. Goodbye!")
+        await bot_client.stop()
 
-    # bot_client.run() uses Pyrogram's own event loop management
-    print("🎬 Calling bot_client.run()...")
+    # Run everything manually since we want more control over start/stop
+    print("🎬 Starting event loop...")
+    loop = asyncio.get_event_loop()
     try:
-        bot_client.run(main())
+        loop.run_until_complete(main())
     except Exception as e:
-        print(f"❌ Bot crashed during run: {e}")
+        print(f"❌ Bot crashed: {e}")
         import traceback
         traceback.print_exc()

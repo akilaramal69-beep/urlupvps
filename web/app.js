@@ -30,6 +30,7 @@ const progressFill = document.getElementById('progressFill');
 const progressBytes = document.getElementById('progressBytes');
 const progressSpeed = document.getElementById('progressSpeed');
 const openTgBtn = document.getElementById('openTgBtn');
+const cancelBtn = document.getElementById('cancelBtn');
 const filenameInput = document.getElementById('filenameInput');
 
 
@@ -238,12 +239,39 @@ async function startFinalDownload(url, userId) {
         // Start polling loop
         startProgressPolling(userId);
 
+        // Show cancel button at the start of process
+        cancelBtn.classList.remove('hidden');
+        cancelBtn.disabled = false;
+        cancelBtn.innerText = "✖️ Cancel Process";
+
     } catch (err) {
         alert("Error: " + err.message);
         finalDownloadBtn.innerText = "🚀 Beam to Chat";
         finalDownloadBtn.disabled = false;
     }
 }
+
+// ── Step 6: Process Cancellation ──
+cancelBtn.addEventListener('click', async () => {
+    const user = tg.initDataUnsafe?.user;
+    const userId = user ? user.id : 0;
+
+    cancelBtn.innerText = "⏳ Cancelling...";
+    cancelBtn.disabled = true;
+
+    try {
+        const response = await fetch('/api/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId })
+        });
+        if (response.ok) {
+            tg.HapticFeedback.notificationOccurred('warning');
+        }
+    } catch (e) {
+        console.error("Cancel API error:", e);
+    }
+});
 
 // ── Step 5: Live Progress Polling ──
 function startProgressPolling(userId) {
@@ -257,12 +285,13 @@ function startProgressPolling(userId) {
             if (data.action === "idle") return; // Not started yet
 
             // Check for error state from backend
-            if (data.action.startsWith("Error:")) {
+            if (data.action.startsWith("Error:") || data.action.toLowerCase().includes("cancelled") || data.action.toLowerCase().includes("error")) {
                 clearInterval(pollInterval);
                 progressAction.innerText = data.action;
                 progressAction.style.color = "var(--danger)";
                 progressPercent.innerText = "❌";
                 progressFill.style.background = "var(--danger)";
+                cancelBtn.classList.add('hidden');
                 tg.HapticFeedback.notificationOccurred('error');
                 return;
             }
@@ -293,6 +322,7 @@ function startProgressPolling(userId) {
                 clearInterval(pollInterval);
                 progressAction.innerText = "File is ready in your chat! ✅";
                 openTgBtn.classList.remove('hidden');
+                cancelBtn.classList.add('hidden');
 
                 // Clicking "Get Processed File" closes the Mini App so the user can see the file in chat
                 openTgBtn.addEventListener('click', () => {

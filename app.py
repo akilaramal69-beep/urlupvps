@@ -99,6 +99,30 @@ def api_download():
     except Exception as e:
          return {"error": str(e)}, 500
 
+@app.route("/api/cancel", methods=["POST"])
+def api_cancel():
+    if not app.is_ready:
+        return {"error": "Bot is not ready"}, 503
+
+    data = request.json
+    user_id = data.get("user_id")
+    if not user_id:
+        return {"error": "user_id missing."}, 400
+
+    user_id = int(user_id)
+    from plugins.commands import ACTIVE_TASKS
+    task_info = ACTIVE_TASKS.get(user_id)
+    if not task_info:
+        return {"error": "No active process to cancel."}, 404
+
+    task, cancel_ref = task_info
+    cancel_ref[0] = True
+    
+    # Safely cancel the task on the bot's async loop
+    app.bot_loop.call_soon_threadsafe(task.cancel)
+
+    return jsonify({"status": "cancelled"}), 200
+
 @app.route("/api/progress", methods=["GET"])
 def api_progress():
     """Endpoint for MiniApp to poll live download/upload progress."""

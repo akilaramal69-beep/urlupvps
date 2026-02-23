@@ -23,6 +23,7 @@ const progressFill = document.getElementById('progressFill');
 const progressBytes = document.getElementById('progressBytes');
 const progressSpeed = document.getElementById('progressSpeed');
 const openTgBtn = document.getElementById('openTgBtn');
+const filenameInput = document.getElementById('filenameInput');
 
 // State Variables
 let selectedFormat = null;
@@ -80,7 +81,8 @@ urlForm.addEventListener('submit', async (e) => {
         }
 
         currentFormats = data.formats || [];
-        renderQualityButtons(currentFormats);
+        const suggestedTitle = data.title || "";
+        renderQualityButtons(currentFormats, suggestedTitle);
 
     } catch (err) {
         showError(err.message);
@@ -92,9 +94,15 @@ urlForm.addEventListener('submit', async (e) => {
 });
 
 // ── Step 2: Render Quality Buttons ──
-function renderQualityButtons(formats) {
+function renderQualityButtons(formats, title) {
     qualityList.innerHTML = '';
     selectedFormat = null;
+
+    // Set suggested filename in input
+    if (title) {
+        // Simple sanitization for display
+        filenameInput.value = title.replace(/[\\/*?:"<>|]/g, "") + ".mp4";
+    }
 
     if (formats.length === 0) {
         // Direct media links (no yt-dlp formats) skip straight to Mode Selection
@@ -169,7 +177,8 @@ finalDownloadBtn.addEventListener('click', async () => {
                 url: url,
                 chat_id: userId,
                 format_id: selectedFormat,
-                mode: selectedMode
+                mode: selectedMode,
+                filename: filenameInput.value.trim()
             })
         });
 

@@ -202,13 +202,13 @@ async def fetch_ytdlp_title(url: str) -> str | None:
     return await loop.run_in_executor(None, _fetch)
 
 
-async def fetch_ytdlp_formats(url: str) -> list[dict]:
+async def fetch_ytdlp_formats(url: str) -> dict:
     """
     Fetch available video formats from yt-dlp.
-    Returns a list of dicts: [{"format_id": str, "resolution": str, "ext": str, "filesize": int}]
+    Returns: {"formats": list[dict], "title": str}
     """
     if not YTDLP_AVAILABLE:
-        return []
+        return {"formats": [], "title": ""}
     loop = asyncio.get_running_loop()
 
     def _fetch():
@@ -226,6 +226,7 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 formats = info.get("formats", [])
+                title = info.get("title", "video")
                 
                 # Find the best audio size to add to video-only stream sizes
                 best_audio_size = 0
@@ -235,16 +236,12 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                         if size > best_audio_size:
                             best_audio_size = size
 
-                # Filter for useful formats: usually we want mp4/mkv with video+audio 
-                # or best video and best audio to merge.
+                # Filter for useful formats
                 available = {}
                 for f in formats:
                     height = f.get("height")
-                    # We want formats with video. If no height, we can't label it properly for resolution choice.
                     if height and f.get("vcodec") != "none":
                         res = f"{height}p"
-
-                        # Keep the format with the highest bitrate/quality for this specific resolution
                         if res not in available:
                             available[res] = f
                         else:
@@ -253,7 +250,6 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                                 available[res] = f
                 
                 results = []
-                # Sort by height descending (e.g., 1080p, 720p, ...) -- need to extract just the numbers out of e.g. "1080p 60fps"
                 sorted_res = sorted(
                     available.keys(), 
                     key=lambda x: int(re.search(r'(\d+)p', x).group(1)) if re.search(r'(\d+)p', x) else 0, 
@@ -263,8 +259,6 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                 for res in sorted_res:
                     f = available[res]
                     size = f.get("filesize") or f.get("filesize_approx") or 0
-                    
-                    # If this stream lacks audio, add the best audio size we found
                     if f.get("acodec") == "none":
                         size += best_audio_size
                         
@@ -277,12 +271,12 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                 
                 # If we only found 1 distinct resolution, we return empty list so the bot skips selection
                 if len(results) < 2:
-                    return []
+                    return {"formats": [], "title": title}
                     
-                return results
+                return {"formats": results, "title": title}
         except Exception as e:
             Config.LOGGER.error(f"Error fetching formats for {url}: {e}")
-            return []
+            return {"formats": [], "title": ""}
 
     return await loop.run_in_executor(None, _fetch)
 

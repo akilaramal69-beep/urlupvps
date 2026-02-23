@@ -280,7 +280,8 @@ async def resolve_rename(
             pass
         
         # Only shows quality selector if there are AT LEAST 2 distinct resolutions to choose from
-        formats = await fetch_ytdlp_formats(url)
+        res = await fetch_ytdlp_formats(url)
+        formats = res.get("formats")
         if formats:
             PENDING_FORMATS[user_id] = {"url": url, "filename": filename}
             try:
@@ -703,7 +704,7 @@ async def del_thumb(client: Client, message: Message):
 #  WebApp Bridge Logic (Called by Flask)
 # ─────────────────────────────────────────────────────────────────────────────
 
-async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: str):
+async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: str, filename: str = None):
     """
     Called by Flask route `/api/download` to push a task directly into the bot queue.
     Because Flask handles the request synchronously, it fires this onto the main event loop.
@@ -724,8 +725,14 @@ async def trigger_webapp_download(chat_id: int, url: str, format_id: str, mode: 
         text=f"📥 **Web App Request Received:**\n`{url}`\n\n_Preparing download..._"
     )
     
-    # Fake a 'filename' so our internal routines execute.
-    filename = extract_filename(url)
+    # Use provided filename or extract from URL
+    if not filename:
+        filename = extract_filename(url)
+    filename = smart_output_name(filename)
+    
+    # Ensure it's not empty after sanitize
+    if not filename or filename == ".":
+        filename = "downloaded_file.bin"
     
     # Offload the heavy work onto `do_upload` logic
     # The mode string comes across as 'media' or 'doc'

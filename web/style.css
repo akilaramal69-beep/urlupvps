@@ -134,6 +134,27 @@ input[type="url"]:focus {
     box-shadow: 0 0 15px rgba(79, 172, 254, 0.2);
 }
 
+.rename-section {
+    margin-bottom: 20px;
+}
+
+#filenameInput {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--text-color);
+    font-size: 0.95rem;
+    outline: none;
+    transition: all 0.3s ease;
+}
+
+#filenameInput:focus {
+    border-color: var(--button-color);
+    background: rgba(0, 0, 0, 0.4);
+}
+
 .error-msg {
     color: var(--danger);
     font-size: 0.85rem;

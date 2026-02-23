@@ -54,9 +54,11 @@ if __name__ == "__main__":
 
     # ── Lifecycle: start → mark healthy → idle → shutdown ────────────────
     async def main():
+        print("🏃 Starting main coroutine...")
         from app import app as flask_app
         
         # Capture the active asyncio loop so Flask threads can dispatch tasks to it
+        print("🌀 Capturing event loop...")
         flask_app.bot_loop = asyncio.get_running_loop()
 
         # Mark health check as ready — Koyeb now routes traffic here
@@ -70,4 +72,10 @@ if __name__ == "__main__":
         print("👋 Bot stopping cleanly. Goodbye!")
 
     # bot_client.run() uses Pyrogram's own event loop management
-    bot_client.run(main())
+    print("🎬 Calling bot_client.run()...")
+    try:
+        bot_client.run(main())
+    except Exception as e:
+        print(f"❌ Bot crashed during run: {e}")
+        import traceback
+        traceback.print_exc()

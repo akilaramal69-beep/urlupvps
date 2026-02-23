@@ -8,6 +8,7 @@ import shutil
 import urllib.parse
 import aiohttp
 import aiofiles
+import sys
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from plugins.config import Config
@@ -323,6 +324,9 @@ async def download_ytdlp(
     out_dir = Config.DOWNLOAD_LOCATION
     os.makedirs(out_dir, exist_ok=True)
     
+    print(f"[UPLOADER] download_ytdlp started for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
+    sys.stdout.flush()
+
     # State update for WebApp
     Config.WEBAPP_PROGRESS[user_id] = {
         "action": "Analyzing Media URL...",

@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+import asyncio
 from plugins.config import Config
 from pyrogram import Client, idle
 

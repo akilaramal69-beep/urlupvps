@@ -61,7 +61,7 @@ HELP_TEXT = """
 ➤ /unban `<id>` – Unban a user ✅
 ➤ /status – Bot resource usage 🚀
 
-**Supported platforms (via yt-dlp):**
+**Supported platforms:**
 YouTube · Instagram · Twitter/X · TikTok · Facebook · Reddit
 Vimeo · Dailymotion · Twitch · SoundCloud · Bilibili + more
 """

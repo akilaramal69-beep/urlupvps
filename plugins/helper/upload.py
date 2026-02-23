@@ -337,7 +337,7 @@ async def download_ytdlp(
             bar = progress_bar(done, total) if total else "░" * 12
             pct = f"{done / total * 100:.1f}%" if total else "…"
             text = (
-                f"📥 **Downloading via yt-dlp…**\n\n"
+                f"📥 **Downloading Media…**\n\n"
                 f"[{bar}] {pct}\n"
                 f"**Done:** {humanbytes(done)}"
                 + (f" / {humanbytes(total)}" if total else "")
@@ -422,7 +422,7 @@ async def download_ytdlp(
             )
             if candidates:
                 return os.path.join(out_dir, candidates[0])
-            raise FileNotFoundError("yt-dlp: output file not found after download")
+            raise FileNotFoundError("Error: output file not found after download")
 
     file_path = await loop.run_in_executor(None, _run)
     mime = mimetypes.guess_type(file_path)[0] or "video/mp4"
@@ -465,7 +465,7 @@ async def download_cobalt(
     try:
         await _safe_edit(
             progress_msg,
-            "📥 **Performing dark magic…** 🪄\n_✨ summoning your content from the void…_",
+            "📥 **Initializing Download…** ⏳\n_Please wait while we prepare your file..._",
             reply_markup=cancel_button(user_id)
         )
 
@@ -479,14 +479,14 @@ async def download_cobalt(
             ) as resp:
                 if resp.status != 200:
                     error_text = await resp.text()
-                    raise ValueError(f"Cobalt API returned {resp.status}: {error_text[:200]}")
+                    raise ValueError(f"Download server returned {resp.status}: {error_text[:200]}")
                 data = await resp.json()
 
             status = data.get("status")
 
             if status == "error":
                 error_code = data.get("error", {}).get("code", "unknown")
-                raise ValueError(f"Cobalt error: {error_code}")
+                raise ValueError(f"Extraction error: {error_code}")
 
             # Get the download URL from the response
             if status in ("tunnel", "redirect"):
@@ -496,14 +496,14 @@ async def download_cobalt(
                 # Multiple items — take the first video/photo
                 picker = data.get("picker", [])
                 if not picker:
-                    raise ValueError("Cobalt returned empty picker")
+                    raise ValueError("No media found to extract")
                 download_url_str = picker[0].get("url")
                 cobalt_filename = f"{safe_stem}.mp4"
             else:
-                raise ValueError(f"Cobalt returned unexpected status: {status}")
+                raise ValueError(f"Download server returned unexpected status: {status}")
 
             if not download_url_str:
-                raise ValueError("Cobalt didn't return a download URL")
+                raise ValueError("Could not extract media URL")
 
             # Determine output file extension from cobalt filename
             _, ext = os.path.splitext(cobalt_filename)
@@ -512,7 +512,7 @@ async def download_cobalt(
             out_path = os.path.join(out_dir, f"{safe_stem}{ext}")
 
             # Step 2: Download the actual file
-            await _safe_edit(progress_msg, "📥 **Casting download spell…** 🔮", reply_markup=cancel_button(user_id))
+            await _safe_edit(progress_msg, "📥 **Extracting Media…** ⚙️", reply_markup=cancel_button(user_id))
 
             async with session.get(
                 download_url_str,
@@ -536,7 +536,7 @@ async def download_cobalt(
                             speed = downloaded / elapsed if elapsed else 0
                             bar = progress_bar(downloaded, total) if total else "░" * 12
                             text = (
-                                "📥 **Snatching your content…** 🪄\n\n"
+                                "📥 **Downloading Media…** ⬇️\n\n"
                                 f"{bar}\n"
                                 f"**Done:** {humanbytes(downloaded)}"
                                 + (f" / {humanbytes(total)}" if total else "")
@@ -549,7 +549,7 @@ async def download_cobalt(
         return out_path, mime
 
     except Exception as e:
-        raise ValueError(f"Cobalt download failed: {e}")
+        raise ValueError(f"Download failed: {e}")
 
 
 def humanbytes(size: int) -> str:
@@ -757,14 +757,14 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             # If yt-dlp fails and cobalt supports this URL, try cobalt as fallback
             if is_cobalt_url(url):
                 Config.LOGGER.info(
-                    f"yt-dlp failed for {url}, trying cobalt fallback: {ytdlp_err}"
+                    "Initial extraction failed, trying secondary servers..."
                 )
                 try:
                     return await download_cobalt(url, filename, progress_msg, start_time_ref, user_id, cancel_ref=cancel_ref)
                 except Exception as cobalt_err:
                     # Both failed — raise the original yt-dlp error with cobalt context
                     raise ValueError(
-                        f"yt-dlp: {ytdlp_err}\n\ncobalt: {cobalt_err}"
+                        f"Error 1: {ytdlp_err}\n\nError 2: {cobalt_err}"
                     ) from ytdlp_err
             else:
                 raise  # re-raise yt-dlp error for non-cobalt URLs
@@ -890,7 +890,7 @@ async def upload_file(
             f"**ETA:** {time_formatter(eta)}"
         )
         try:
-            await progress_msg.edit_text(text, reply_markup=cancel_button(user_id))
+            await progress_msg.edit_text(text, reply_markup=cancel_button(chat_id))
         except Exception:
             pass
         last_edit[0] = now

@@ -176,7 +176,7 @@ async def _do_upload_logic(
         "total": "Unknown",
         "speed": "---"
     }
-    Config.LOGGER.info(f"_do_upload_logic starting for {user_id}. SyncID={id(Config.WEBAPP_PROGRESS)}")
+    Config.LOGGER.info(f"_do_upload_logic starting for {user_id}. SyncID={id(WEBAPP_PROGRESS)}")
     
     # Heartbeat Step 3: Entering Engine
     WEBAPP_PROGRESS[user_id] = {

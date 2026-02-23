@@ -326,7 +326,7 @@ async def download_ytdlp(
     Config.LOGGER.info(f"download_ytdlp started for {user_id}. SyncID={id(WEBAPP_PROGRESS)}")
 
     # State update for WebApp
-    Config.WEBAPP_PROGRESS[user_id] = {
+    WEBAPP_PROGRESS[user_id] = {
         "action": "Analyzing Media URL...",
         "percentage": 5,
         "current": "0 B",
@@ -835,7 +835,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
                 raise  # re-raise yt-dlp error for non-cobalt URLs
 
     # Transition state for WebApp
-    Config.WEBAPP_PROGRESS[user_id] = {
+    WEBAPP_PROGRESS[user_id] = {
         "action": "Identifying Resource...",
         "percentage": 5,
         "current": "0 B",
@@ -854,7 +854,7 @@ async def download_url(url: str, filename: str, progress_msg, start_time_ref: li
             total = int(total_str) if total_str.isdigit() else 0
 
     # Transition state for WebApp
-    Config.WEBAPP_PROGRESS[user_id] = {
+    WEBAPP_PROGRESS[user_id] = {
         "action": "Starting Stream Download...",
         "percentage": 10,
         "current": "0 B",

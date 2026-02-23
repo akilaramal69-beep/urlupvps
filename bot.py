@@ -59,9 +59,6 @@ if __name__ == "__main__":
         # Capture the active asyncio loop so Flask threads can dispatch tasks to it
         flask_app.bot_loop = asyncio.get_running_loop()
 
-        await bot_client.start()
-        print("✅ Bot connected to Telegram")
-
         # Mark health check as ready — Koyeb now routes traffic here
         flask_app.is_ready = True
         print("🎊 BOT IS ALIVE 🎊 (health check → 200)")
@@ -70,12 +67,7 @@ if __name__ == "__main__":
         await idle()
 
         # Signal received — mark as shutting down
-        print("⚠️  Shutdown signal received — stopping bot…")
-        flask_app.is_ready = False
-        flask_app.is_shutting_down = True
-
-        await bot_client.stop()
-        print("👋 Bot stopped cleanly. Goodbye!")
+        print("👋 Bot stopping cleanly. Goodbye!")
 
     # bot_client.run() uses Pyrogram's own event loop management
     bot_client.run(main())

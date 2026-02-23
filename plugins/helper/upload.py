@@ -620,6 +620,7 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
         proc = await asyncio.create_subprocess_exec(
             _get_ffmpeg_bin(),
             "-y",
+            "-threads", "1",
             "-ss", str(seek),
             "-i", file_path,
             "-vframes", "1",

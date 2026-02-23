@@ -20,7 +20,15 @@ def index():
         return "🔄 Bot is shutting down…", 503
     if not app.is_ready:
         return "⏳ Bot is starting…", 503
-    return send_from_directory("web", "index.html")
+
+    try:
+        with open(os.path.join("web", "index.html"), "r", encoding="utf-8") as f:
+            content = f.read()
+            # Inject Block ID directly into HTML to save an API request
+            content = content.replace("{{ADSGRAM_BLOCK_ID}}", Config.ADSGRAM_BLOCK_ID)
+            return content
+    except Exception as e:
+        return str(e), 500
 
 @app.route("/<path:path>")
 def serve_static(path):

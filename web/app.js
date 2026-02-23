@@ -81,6 +81,52 @@ function initAds() {
     }
 }
 
+// ── UI Helpers ──
+function showError(msg) {
+    if (!errorMsg) return;
+    errorMsg.innerText = msg;
+    errorMsg.classList.remove('hidden');
+}
+
+function hideError() {
+    if (!errorMsg) return;
+    errorMsg.classList.add('hidden');
+    errorMsg.innerText = "";
+}
+
+function renderQualityButtons(formats, title) {
+    if (!qualityList) return;
+    qualityList.innerHTML = '';
+
+    if (!formats || formats.length === 0) {
+        showError("No downloadable formats found.");
+        return;
+    }
+
+    formats.forEach((f, index) => {
+        const btn = document.createElement('button');
+        btn.className = `qual-btn ${index === 0 ? 'selected' : ''}`;
+
+        let labelText = `${f.ext}`;
+        if (f.resolution) labelText += ` - ${f.resolution}`;
+        if (f.filesize) labelText += ` (${f.filesize})`;
+
+        btn.innerText = labelText;
+
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.qual-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedFormat = f.format_id;
+        });
+
+        qualityList.appendChild(btn);
+    });
+
+    selectedFormat = formats[0].format_id;
+    qualitySection.classList.remove('hidden');
+    modeSection.classList.remove('hidden');
+}
+
 // ── Event Handlers ──
 
 // Step 1: Scan URL and fetch formats

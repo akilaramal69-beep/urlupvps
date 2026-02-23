@@ -348,6 +348,15 @@ async def download_ytdlp(
                 + (f"\n**Speed:** {humanbytes(speed)}/s" if speed else "")
                 + (f"\n**ETA:** {time_formatter(eta)}" if eta else "")
             )
+            # Update global WebApp tracker
+            percent = (done / total * 100) if total else 0
+            WEBAPP_PROGRESS[user_id] = {
+                "action": "Downloading Media...",
+                "current": humanbytes(done),
+                "total": humanbytes(total) if total else "Unknown",
+                "speed": f"{humanbytes(speed)}/s" if speed else "",
+                "percentage": round(percent, 1)
+            }
             asyncio.run_coroutine_threadsafe(
                 _safe_edit(progress_msg, text, reply_markup=cancel_button(user_id)),
                 loop
@@ -705,6 +714,15 @@ async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: l
         now = time.time()
         if now - last_edit >= PROGRESS_UPDATE_DELAY:
             elapsed = now - start_time_ref[0]
+            # Since HLS streaming size is unknown, we fake a pulsing progress bar in the UI
+            pulsing_pct = min(((elapsed % 10) / 10) * 100, 99.9)
+            WEBAPP_PROGRESS[user_id] = {
+                "action": "Weaving Stream together... 🧵",
+                "current": time_formatter(elapsed),
+                "total": "Unknown",
+                "speed": "Streaming",
+                "percentage": round(pulsing_pct, 1)
+            }
             try:
                 await progress_msg.edit_text(
                     f"📥 **Weaving the stream together…** 🧵\n"

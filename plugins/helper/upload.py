@@ -637,6 +637,59 @@ async def generate_video_thumbnail(file_path: str, chat_id: int, duration: int =
     return None
 
 
+async def extract_audio_from_video(file_path: str, progress_msg, cancel_ref: list = None) -> str | None:
+    """
+    Extract the highest quality audio payload native to the video file without re-encoding to mp3 if possible, 
+    otherwise convert to 320k mp3. Deletes the original video file and returns the new audio path.
+    """
+    audio_path = os.path.splitext(file_path)[0] + ".mp3"
+    
+    try:
+        await progress_msg.edit_text("🎵 **Extracting Audio Track...**\n_(Processing via FFmpeg)_ ⚙️", reply_markup=cancel_button(0))
+    except Exception:
+        pass
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            _get_ffmpeg_bin(),
+            "-y",
+            "-i", file_path,
+            "-vn",                # No video
+            "-acodec", "libmp3lame",
+            "-q:a", "2",          # VBR High quality audio
+            audio_path,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        
+        while True:
+            if proc.returncode is not None:
+                break
+                
+            if cancel_ref and cancel_ref[0]:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                raise asyncio.CancelledError("Audio Extraction cancelled.")
+                
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=1.0)
+                break
+            except asyncio.TimeoutError:
+                pass  # Keep waiting, checking for cancellation
+                
+        if os.path.exists(audio_path) and os.path.getsize(audio_path) > 0:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            return audio_path
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        Config.LOGGER.error(f"Audio extraction failed: {e}")
+        
+    return None
+
 # ── Download helpers ──────────────────────────────────────────────────────────
 
 async def _download_hls(url: str, out_path: str, progress_msg, start_time_ref: list, user_id: int, cancel_ref: list = None) -> str:

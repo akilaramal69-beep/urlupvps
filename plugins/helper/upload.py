@@ -237,9 +237,7 @@ async def fetch_ytdlp_formats(url: str) -> list[dict]:
                     height = f.get("height")
                     # We want formats with video. If no height, we can't label it properly for resolution choice.
                     if height and f.get("vcodec") != "none":
-                        fps = f.get("fps")
-                        fps_str = f" {fps}fps" if fps and fps > 30 else ""
-                        res = f"{height}p{fps_str}"
+                        res = f"{height}p"
 
                         # Keep the format with the highest bitrate/quality for this specific resolution
                         if res not in available:

@@ -100,7 +100,9 @@ def quality_keyboard(user_id: int, formats: list) -> InlineKeyboardMarkup:
     for i in range(0, len(formats), 2):
         row = []
         for f in formats[i:i+2]:
-            label = f"{f['resolution']} ({humanbytes(f['filesize'])})" if f['filesize'] else f['resolution']
+            mb_size = f.get('filesize', 0) / (1024 * 1024)
+            size_str = f"{mb_size:.1f} MB" if mb_size > 0 else "Unknown Size"
+            label = f"{f['resolution']} ({size_str})"
             row.append(InlineKeyboardButton(label, callback_data=f"qual:{user_id}:{f['format_id']}"))
         buttons.append(row)
     # Add a "Best Quality" button at the end

@@ -160,6 +160,8 @@ bash <(curl -s https://raw.githubusercontent.com/akilaramal69-beep/urlupvps/main
 
 The script will interactively ask you for your required `.env` variables and launch the bot.
 
+> **💡 Custom Domain & HTTPS:** During installation, the script will ask if you have a custom domain pointing to your VPS. If you answer yes and provide the domain, the built-in Caddy server will automatically provision Let's Encrypt SSL certificates to secure your Mini App connection over HTTPS! If you select no, you can still access the Mini App via `http://<YOUR_SERVER_IP>`.
+
 ### Download Flow
 
 ```

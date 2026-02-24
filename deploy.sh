@@ -74,6 +74,26 @@ else
     echo -e "${GREEN}.env file already exists. Skipping interactive setup.${NC}"
 fi
 
+# Setup Custom Domain (Caddy HTTPS)
+echo -e "${YELLOW}------------------------------------------------${NC}"
+echo -e "${YELLOW}Do you have a custom domain pointing to this server?${NC}"
+echo -e "(This will automatically enable HTTPS/SSL via Caddy)"
+read -p "[y/N]: " setup_domain
+
+if [[ "$setup_domain" =~ ^[Yy]$ ]]; then
+    read -p "Enter your domain name (e.g., bot.example.com): " custom_domain
+    # Remove existing DOMAIN line if it exists to avoid duplicates
+    sed -i '/^DOMAIN=/d' .env
+    echo "DOMAIN=$custom_domain" >> .env
+    echo -e "${GREEN}Domain $custom_domain configured successfully. HTTPS will be enabled!${NC}"
+else
+    # Remove existing DOMAIN line if it exists
+    sed -i '/^DOMAIN=/d' .env
+    echo "DOMAIN=:80" >> .env
+    echo -e "${YELLOW}No domain provided. The bot will be accessible via HTTP on port 80 using this server's IP address.${NC}"
+fi
+echo -e "${YELLOW}------------------------------------------------${NC}"
+
 # Start the bot
 echo -e "${YELLOW}Starting the bot using Docker Compose...${NC}"
 if docker compose version &> /dev/null; then

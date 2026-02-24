@@ -108,8 +108,8 @@ Copy `.env.example` to `.env` and fill in:
 ## 🐳 Local Setup
 
 ```bash
-git clone https://github.com/akilaramal69-beep/telegramlinkuploader.git
-cd telegramlinkuploader
+git clone https://github.com/akilaramal69-beep/urlupvps.git
+cd urlupvps
 
 cp .env.example .env
 # Fill in your values in .env
@@ -148,6 +148,18 @@ python bot.py
 - **Reddit/Facebook videos have no audio?** ffmpeg is pre-installed in the Docker image with `FFMPEG_PATH` pre-set. No extra config needed.
 - **Bot logs** go to Koyeb's runtime console automatically (stdout only, no file logging).
 
+## 🚀 VPS 1-Click Deploy
+
+If you are running an Ubuntu or Debian VPS, you can automatically install Docker, clone this repository, set up `.env`, and start the bot with a single command.
+
+Run the following command as `root` (or with `sudo`):
+
+```bash
+bash <(curl -s https://raw.githubusercontent.com/akilaramal69-beep/urlupvps/main/deploy.sh)
+```
+
+The script will interactively ask you for your required `.env` variables and launch the bot.
+
 ### Download Flow
 
 ```
@@ -181,7 +193,7 @@ To configure your own ad revenue stream:
 ## 📁 Project Structure
 
 ```
-telegramlinkuploader/
+urlupvps/
 ├── bot.py                  # Entrypoint: Initializer & Lifecycle Manager
 ├── app.py                  # Flask Web Controller & Mini App API
 ├── requirements.txt
